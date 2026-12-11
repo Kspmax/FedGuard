@@ -40,15 +40,15 @@ export const UCI_CARDIAC_FEATURES = [
   { key: 'thal', label: 'Thalassemia (3=Normal,6=Fixed,7=Rev)', min: 3, max: 7, step: 1, loinc: '45033-8' },
 ];
 
-// De-identified test profiles matching real UCI schema ranges for live Doctor inference
+// De-identified patient records directly from cleveland.data (real cohort rows) for Doctor inference
 export const SAMPLE_CARDIAC_PATIENTS = {
   lowRisk: {
-    label: 'Low-Risk Profile (Typical Baseline)',
-    values: [41, 0, 2, 120, 198, 0, 0, 172, 0, 0.0, 1, 0, 3],
+    label: 'Normal Baseline (cleveland.data Row #5, Target=0)',
+    values: [41, 0, 2, 130, 204, 0, 2, 172, 0, 1.4, 1, 0, 3],
   },
   elevatedRisk: {
-    label: 'Elevated-Risk Profile (Suspected CAD)',
-    values: [62, 1, 4, 152, 268, 0, 2, 118, 1, 2.6, 2, 2, 7],
+    label: 'CAD Positive (cleveland.data Row #3, Target=1)',
+    values: [67, 1, 4, 120, 229, 0, 2, 129, 1, 2.6, 2, 2, 7],
   },
 };
 

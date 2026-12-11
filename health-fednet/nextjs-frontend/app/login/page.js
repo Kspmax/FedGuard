@@ -572,7 +572,7 @@ export default function LoginPage() {
             {[
               { label: 'ABDM HFR hospitals', value: '4 / 4' },
               { label: 'Clinical cardiac records', value: '920' },
-              { label: 'Train / Test cohort split', value: '736 / 184' },
+              { label: 'Train / Test cohort split', value: '735 / 185' },
               { label: 'Data stays local', value: '100%' },
             ].map((s) => (
               <Card key={s.label} className="py-4">

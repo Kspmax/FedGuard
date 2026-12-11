@@ -76,9 +76,11 @@ export default function AdminPage() {
   const [liveEpsilon, setLiveEpsilon] = useState(0.0);
   const [liveAcc, setLiveAcc] = useState(0.0);
   const [totalRecords, setTotalRecords] = useState(920);
+  const [totalTrainRecords, setTotalTrainRecords] = useState(735);
+  const [totalTestRecords, setTotalTestRecords] = useState(185);
   const [ckptHash, setCkptHash] = useState('Round 0 Untrained');
 
-  const [supabaseStatus, setSupabaseStatus] = useState({ ok: true, tablesReady: true, latency: 24, checking: true });
+  const [supabaseStatus, setSupabaseStatus] = useState({ ok: true, tablesReady: true, latency: null, checking: true });
   const [showSqlModal, setShowSqlModal] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -136,6 +138,8 @@ export default function AdminPage() {
       setLiveRound(st.round ?? 0);
       setLiveEpsilon(st.epsilon ?? 0);
       setTotalRecords(st.totalRecords ?? 920);
+      if (st.totalTrain !== undefined) setTotalTrainRecords(st.totalTrain);
+      if (st.totalTest !== undefined) setTotalTestRecords(st.totalTest);
       if (st.accuracyHistory?.length) setLiveAcc(st.accuracyHistory[st.accuracyHistory.length - 1]);
       if (st.nodes) setFleet(st.nodes);
       if (st.config) {
@@ -184,13 +188,13 @@ export default function AdminPage() {
       facilityType: 'HFR Verified Medical Center',
       name: target.name,
       location: target.location,
-      ip: `10.15.${Math.floor(Math.random() * 20) + 1}.${Math.floor(Math.random() * 200) + 10}`,
-      samples: parseInt(String(target.samples).replace(/[^0-9]/g, ''), 10) || 16000,
-      acc: 94.9,
+      ip: target.ip || '10.28.0.10',
+      samples: parseInt(String(target.samples).replace(/[^0-9]/g, ''), 10) || 0,
+      acc: 0.0,
       sigma: 1.1,
-      zkProof: 'Verified',
+      zkProof: 'Pending Round 1',
       fhirCompliant: true,
-      state: 'done',
+      state: 'waiting',
     };
 
     const updatedFleet = [...fleet, newFleetNode];
@@ -217,9 +221,22 @@ export default function AdminPage() {
     triggerToast(`Rejected admission request from ${target.name}.`, 'info');
   };
 
-  const handlePing = (name) => {
-    const ms = Math.floor(Math.random() * 22) + 12;
-    triggerToast(`Ping ${name}: ${ms}ms roundtrip (NKN / ERNET gRPC TLS 1.3 OK)`, 'info');
+  const handlePing = async (name) => {
+    const t0 = performance.now();
+    try {
+      const res = await fetch('/api/fl/state', { cache: 'no-store' });
+      const ms = Math.max(1, Math.round(performance.now() - t0));
+      if (!res.ok) {
+        triggerToast(`Probe ${name}: HTTP ${res.status} (${ms}ms)`, 'info');
+        return;
+      }
+      const data = await res.json();
+      const matched = (data.nodes || []).find((n) => n.name === name);
+      const statusText = matched ? `${matched.state}, ${matched.acc}% acc, ${matched.samples} pts` : 'reachable';
+      triggerToast(`Live probe ${name}: ${ms}ms (${statusText})`, 'success');
+    } catch {
+      triggerToast(`Probe ${name} failed: control plane unreachable`, 'info');
+    }
   };
 
   const toggleQuarantine = async (id) => {
@@ -455,7 +472,7 @@ export default function AdminPage() {
                   : supabaseStatus.tablesReady
                   ? 'Supabase Cloud Connected'
                   : 'Supabase Auth OK · Run SQL Schema'}
-                {' '}· {supabaseStatus.latency || 24}ms
+                {' '}· {supabaseStatus.checking || supabaseStatus.latency === null ? '...' : `${supabaseStatus.latency}ms`}
               </Badge>
               <Badge variant={backendStatus.online ? 'success' : 'outline'}>
                 {backendStatus.online ? `FastAPI FL Engine Online (R${backendStatus.round})` : 'FastAPI Offline · Hybrid Sync'}
@@ -862,7 +879,7 @@ export default function AdminPage() {
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Training / Test Cohort Split</span>
-                  <strong className="font-mono">736 / 184 ({totalRecords} total)</strong>
+                  <strong className="font-mono">{totalTrainRecords} / {totalTestRecords} ({totalRecords} total)</strong>
                 </div>
                 <Progress value={80} indicatorClassName="bg-emerald-500" />
               </div>

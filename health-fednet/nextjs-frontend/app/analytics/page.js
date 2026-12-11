@@ -42,8 +42,8 @@ export default function AnalyticsPage() {
   const [analytics, setAnalytics] = useState({
     round: 0,
     totalRecords: 920,
-    trainRecords: 736,
-    testRecords: 184,
+    trainRecords: 735,
+    testRecords: 185,
     accuracy: 0,
     loss: 0,
     auroc: 0.5,

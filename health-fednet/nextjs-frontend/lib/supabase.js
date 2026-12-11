@@ -356,7 +356,7 @@ export async function recordFederationRound(roundData) {
         training_loss: roundData.loss,
         epsilon_consumed: roundData.epsilon,
         strategy: roundData.strategy || 'FedAvg',
-        active_nodes_count: roundData.nodesCount || 12,
+        active_nodes_count: roundData.nodesCount || 4,
         checkpoint_hash: roundData.checkpointHash || null,
       },
     ]);

@@ -45,20 +45,6 @@ import { Progress } from '@/components/ui/Progress';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import { Modal } from '@/components/ui/Modal';
 
-const LOG_TEMPLATES = [
-  (r) => ({ lvl: 'INFO', msg: `Round ${r} — Distributing global weights across 12 Indian hospital nodes via NKN...` }),
-  (r) => ({ lvl: 'OK', msg: `AIIMS New Delhi completed local training (3 epochs, loss: ${(0.085 + Math.random() * 0.02).toFixed(3)})` }),
-  (r) => ({ lvl: 'OK', msg: `Apollo Hospitals Chennai completed local training (3 epochs, loss: ${(0.089 + Math.random() * 0.015).toFixed(3)})` }),
-  () => ({ lvl: 'INFO', msg: `DP noise σ=1.1 applied to gradients under DPDP Act 2023 guidelines (clip C=1.0)` }),
-  () => ({ lvl: 'INFO', msg: `Tata Memorial Mumbai: TenSeal CKKS homomorphic encryption verified (${12288 + Math.floor(Math.random() * 2048)} coeffs)` }),
-  () => ({ lvl: 'OK', msg: `FedAvg aggregation complete — weighted consensus across 12 Indian clinical sites` }),
-  (_r, eps) => ({ lvl: 'INFO', msg: `ICMR Privacy Tracker: ε consumed = ${eps.toFixed(2)} / 8.0` }),
-  () => ({ lvl: 'OK', msg: `Pan-India model accuracy reached: ${(94.7 + Math.random() * 0.3).toFixed(1)}% (+${(0.8 + Math.random() * 1.5).toFixed(1)}%)` }),
-  (r) => ({ lvl: 'INFO', msg: `Checkpoint saved to NIC / Supabase cloud (round_${r}_model.pt)` }),
-  () => ({ lvl: 'WARN', msg: `KIMS Hyderabad: late gradient submission (140ms NKN latency)` }),
-  (r) => ({ lvl: 'INFO', msg: `Initiating round ${r + 1} — broadcasting updated consensus model...` }),
-];
-
 function fmtTime() {
   return new Date().toTimeString().slice(0, 8);
 }
@@ -86,13 +72,14 @@ export default function DashboardPage() {
   const [epsilon, setEpsilon] = useState(0.0);
   const [maxEpsilon, setMaxEpsilon] = useState(8.0);
   const [totalRecords, setTotalRecords] = useState(920);
-  const [runtimeConfig, setRuntimeConfig] = useState({ strategy: 'FedAvg', lr: 0.03, epochs: 4, batchSize: 24 });
+  const [totalTestRecords, setTotalTestRecords] = useState(185);
+  const [runtimeConfig, setRuntimeConfig] = useState({ strategy: 'FedAvg', lr: 0.015, epochs: 3, batchSize: 24 });
 
   const [nodeFilter, setNodeFilter] = useState('all');
   const [nodeSearch, setNodeSearch] = useState('');
   const [selectedNode, setSelectedNode] = useState(null);
 
-  const [supabaseStatus, setSupabaseStatus] = useState({ ok: true, tablesReady: false, latency: 24, checking: true });
+  const [supabaseStatus, setSupabaseStatus] = useState({ ok: true, tablesReady: false, latency: null, checking: true });
   const [backendStatus, setBackendStatus] = useState({ online: false });
   const [showSqlModal, setShowSqlModal] = useState(false);
   const [copySuccess, setCopySuccess] = useState(false);
@@ -120,6 +107,7 @@ export default function DashboardPage() {
     if (st.epsilon !== undefined) setEpsilon(st.epsilon);
     if (st.maxEpsilon !== undefined) setMaxEpsilon(st.maxEpsilon);
     if (st.totalRecords !== undefined) setTotalRecords(st.totalRecords);
+    if (st.totalTest !== undefined) setTotalTestRecords(st.totalTest);
     if (st.config) setRuntimeConfig(st.config);
     if (st.nodes) setNodes(st.nodes);
     if (Array.isArray(st.auditLogs)) {
@@ -477,7 +465,10 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
             </Badge>
             <span className="text-muted-foreground">
               Project: <strong className="text-foreground font-mono">{SUPABASE_PROJECT_REF}</strong> · Latency:{' '}
-              <strong className="text-foreground font-mono">{supabaseStatus.latency}ms</strong> · Strategy:{' '}
+              <strong className="text-foreground font-mono">
+                {supabaseStatus.checking || supabaseStatus.latency === null ? '...' : `${supabaseStatus.latency}ms`}
+              </strong>{' '}
+              · Strategy:{' '}
               <strong className="text-foreground">{runtimeConfig.strategy}</strong>
             </span>
           </div>
@@ -572,7 +563,7 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
           valueId="kpi-loss-val"
           label="Cross-Entropy Loss"
           value={curLoss}
-          delta={round === 0 ? 'Evaluated on 184 test patients' : `${lossDelta >= 0 ? '↓ ' : '↑ '}${Math.abs(lossDelta)} change`}
+          delta={round === 0 ? `Evaluated on ${totalTestRecords} test patients` : `${lossDelta >= 0 ? '↓ ' : '↑ '}${Math.abs(lossDelta)} change`}
           deltaTone="down"
           icon={<Activity className="h-4 w-4" />}
         />
@@ -674,7 +665,7 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
               </div>
               <div>
                 <div className="text-muted-foreground text-[11px]">Test Set</div>
-                <div className="font-mono font-semibold">184 pts</div>
+                <div className="font-mono font-semibold">{totalTestRecords} pts</div>
               </div>
             </div>
 

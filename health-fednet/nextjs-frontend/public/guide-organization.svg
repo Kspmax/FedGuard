@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 380" fill="none" role="img" aria-label="Healthcare Organization Governance, Permissions, and Control Guide">
+  <defs>
+    <pattern id="org-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#27272a" stroke-width="0.65" opacity="0.5" />
+    </pattern>
+  </defs>
+
+  <rect width="1120" height="380" rx="16" fill="#09090b" />
+  <rect width="1120" height="380" rx="16" fill="url(#org-grid)" />
+
+  <!-- Header Strip -->
+  <rect x="32" y="24" width="1056" height="48" rx="10" fill="#000000" stroke="#27272a" />
+  <rect x="48" y="37" width="156" height="22" rx="11" fill="#38bdf8" fill-opacity="0.18" stroke="#38bdf8" stroke-opacity="0.5" />
+  <text x="126" y="52" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700">ROLE: ORGANIZATION</text>
+  <text x="220" y="53" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="700">Healthcare Organization — Consortium Governance &amp; Parameter Guide</text>
+  <text x="1068" y="52" text-anchor="end" fill="#a1a1aa" font-family="JetBrains Mono, monospace" font-size="10.5">HFR / ICMR MASTER ACCESS · FULL CONTROLS</text>
+
+  <!-- Column 1: Console Workflow -->
+  <rect x="32" y="90" width="332" height="258" rx="12" fill="#000000" stroke="#3f3f46" />
+  <text x="52" y="120" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-size="13.5" font-weight="700">01 · Full Route Access</text>
+  <text x="52" y="138" fill="#a1a1aa" font-family="Inter, system-ui, sans-serif" font-size="11">Orchestrates consortium nodes &amp; round execution</text>
+
+  <rect x="52" y="156" width="292" height="50" rx="8" fill="#18181b" stroke="#38bdf8" stroke-opacity="0.5" />
+  <circle cx="70" cy="181" r="5" fill="#38bdf8" />
+  <text x="84" y="177" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700">/admin (Primary Console)</text>
+  <text x="84" y="194" fill="#a1a1aa" font-family="Inter, system-ui, sans-serif" font-size="10.5">Node admissions, parameters, security &amp; consent</text>
+
+  <rect x="52" y="216" width="292" height="50" rx="8" fill="#18181b" stroke="#38bdf8" stroke-opacity="0.35" />
+  <circle cx="70" cy="241" r="5" fill="#10b981" />
+  <text x="84" y="237" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700">/dashboard (Orchestration)</text>
+  <text x="84" y="254" fill="#a1a1aa" font-family="Inter, system-ui, sans-serif" font-size="10.5">Pause/Next/Stop rounds, download .pt checkpoints</text>
+
+  <rect x="52" y="276" width="292" height="50" rx="8" fill="#18181b" stroke="#27272a" />
+  <circle cx="70" cy="301" r="5" fill="#ffffff" />
+  <text x="84" y="297" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700">/analytics (Validation)</text>
+  <text x="84" y="314" fill="#a1a1aa" font-family="Inter, system-ui, sans-serif" font-size="10.5">Cross-center AUROC, Non-IID skew &amp; certificates</text>
+
+  <!-- Column 2: Modify / Configure Permissions -->
+  <rect x="384" y="90" width="352" height="258" rx="12" fill="#000000" stroke="#38bdf8" stroke-opacity="0.55" />
+  <text x="404" y="120" fill="#38bdf8" font-family="Inter, system-ui, sans-serif" font-size="13.5" font-weight="700">02 · Modify &amp; Change Permissions</text>
+  <text x="404" y="138" fill="#a1a1aa" font-family="Inter, system-ui, sans-serif" font-size="11">Direct mutations synced to FastAPI &amp; Supabase RLS</text>
+
+  <rect x="404" y="156" width="312" height="40" rx="8" fill="#18181b" stroke="#27272a" />
+  <text x="418" y="180" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-weight="600">Approve / Reject HFR Hospital Admission Requests</text>
+
+  <rect x="404" y="204" width="312" height="40" rx="8" fill="#18181b" stroke="#27272a" />
+  <text x="418" y="228" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-weight="600">Tune FedAvg/FedProx/SCAFFOLD, LR, Epochs, ε, C</text>
+
+  <rect x="404" y="252" width="312" height="40" rx="8" fill="#18181b" stroke="#27272a" />
+  <text x="418" y="276" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-weight="600">Toggle CKKS, ZK Proofs, Byzantine Filter &amp; Quarantine</text>
+
+  <rect x="404" y="300" width="312" height="32" rx="8" fill="#ffffff" />
+  <text x="560" y="320" text-anchor="middle" fill="#000000" font-family="Inter, system-ui, sans-serif" font-size="11" font-weight="700">Activate / Revoke Institutional Consent Artifacts</text>
+
+  <!-- Column 3: Data Sovereignty & Boundaries -->
+  <rect x="756" y="90" width="332" height="258" rx="12" fill="#000000" stroke="#10b981" stroke-opacity="0.5" />
+  <text x="776" y="120" fill="#34d399" font-family="Inter, system-ui, sans-serif" font-size="13.5" font-weight="700">03 · Privacy &amp; Governance Rules</text>
+  <text x="776" y="138" fill="#a1a1aa" font-family="Inter, system-ui, sans-serif" font-size="11">Strict DPDP Act 2023 &amp; HL7 FHIR R4 boundaries</text>
+
+  <rect x="776" y="156" width="292" height="50" rx="8" fill="#18181b" stroke="#27272a" />
+  <text x="790" y="177" fill="#34d399" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-weight="700">Zero Raw Patient Data Access</text>
+  <text x="790" y="194" fill="#a1a1aa" font-family="Inter, system-ui, sans-serif" font-size="10">Only encrypted CKKS tensors &amp; metrics visible</text>
+
+  <rect x="776" y="216" width="292" height="50" rx="8" fill="#18181b" stroke="#27272a" />
+  <text x="790" y="237" fill="#f59e0b" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-weight="700">Hash-Chained Audit Trail</text>
+  <text x="790" y="254" fill="#a1a1aa" font-family="Inter, system-ui, sans-serif" font-size="10">Every config &amp; quarantine logged with SHA-256</text>
+
+  <rect x="776" y="276" width="292" height="50" rx="8" fill="#18181b" stroke="#27272a" />
+  <text x="790" y="297" fill="#ffffff" font-family="Inter, system-ui, sans-serif" font-size="11.5" font-weight="700">PostgreSQL RLS Enforced</text>
+  <text x="790" y="314" fill="#a1a1aa" font-family="Inter, system-ui, sans-serif" font-size="10">Only organization/admin profiles mutate DB</text>
+</svg>

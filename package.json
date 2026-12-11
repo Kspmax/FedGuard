@@ -1,0 +1,12 @@
+{
+  "name": "health-fednet-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Root script forwarder for HealthFedNet (nextjs-frontend)",
+  "scripts": {
+    "dev": "npm --prefix health-fednet/nextjs-frontend run dev",
+    "build": "npm --prefix health-fednet/nextjs-frontend run build",
+    "start": "npm --prefix health-fednet/nextjs-frontend run start",
+    "install:frontend": "npm --prefix health-fednet/nextjs-frontend install"
+  }
+}

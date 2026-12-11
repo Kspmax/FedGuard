@@ -1,0 +1,48 @@
+import './globals.css';
+import CookieBanner from '../components/CookieBanner';
+
+export const metadata = {
+  title: 'HealthFedNet - Privacy-Preserving Federated Learning for Healthcare',
+  description:
+    'Distributed AI training across hospital networks with differential privacy and homomorphic encryption. Compliant with DPDP Act 2023.',
+  keywords:
+    'federated learning, healthcare AI, differential privacy, homomorphic encryption, ICMR, hospital network',
+};
+
+const themeScript = `
+  (function() {
+    try {
+      var saved = localStorage.getItem('hfn-theme');
+      var theme = saved === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', theme);
+      if (theme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    } catch (e) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      document.documentElement.classList.add('dark');
+    }
+  })();
+`;
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en" data-theme="dark" className="dark" suppressHydrationWarning>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap"
+          rel="stylesheet"
+        />
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body className="min-h-screen bg-background text-foreground antialiased" suppressHydrationWarning>
+        {children}
+        <CookieBanner />
+      </body>
+    </html>
+  );
+}

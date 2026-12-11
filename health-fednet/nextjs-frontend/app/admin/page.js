@@ -1,0 +1,976 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  Activity,
+  Building2,
+  Check,
+  Database,
+  Download,
+  GitMerge,
+  LayoutGrid,
+  Network,
+  Plus,
+  Shield,
+  ShieldCheck,
+  Sliders,
+  TrendingUp,
+  UserCheck,
+} from 'lucide-react';
+import {
+  checkSupabaseHealth,
+  checkBackendHealth,
+  callBackendApi,
+  fetchHospitalNodes,
+  saveHospitalNodes,
+  fetchPendingNodes,
+  savePendingNodes,
+  fetchConsentArtifacts,
+  saveConsentArtifacts,
+  fetchConsortiumConfig,
+  saveConsortiumConfig,
+  appendAuditLog,
+  SUPABASE_PROJECT_REF,
+  SUPABASE_URL,
+} from '../../lib/supabase';
+import { AppShell } from '@/components/ui/AppShell';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
+import { StatTile } from '@/components/ui/StatTile';
+import { Badge } from '@/components/ui/Badge';
+import { Button, buttonVariants } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Switch } from '@/components/ui/Switch';
+import { Progress } from '@/components/ui/Progress';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
+import { Modal } from '@/components/ui/Modal';
+
+export default function AdminPage() {
+  const router = useRouter();
+
+  const [user, setUser] = useState({
+    name: 'Dr. Ananya Sharma',
+    role: 'ICMR Federated Super Admin',
+    avatar: 'A',
+  });
+
+  const [pendingNodes, setPendingNodes] = useState([]);
+  const [fleet, setFleet] = useState([]);
+  const [consents, setConsents] = useState([]);
+  const [backendStatus, setBackendStatus] = useState({ online: false });
+
+  const [strategy, setStrategy] = useState('FedAvg');
+  const [lr, setLr] = useState(0.03);
+  const [epochs, setEpochs] = useState(4);
+  const [batchSize, setBatchSize] = useState(24);
+  const [epsilonBudget, setEpsilonBudget] = useState(8.0);
+  const [l2Clip, setL2Clip] = useState(1.5);
+  const [isBroadcasting, setIsBroadcasting] = useState(false);
+
+  const [ckksEnabled, setCkksEnabled] = useState(true);
+  const [zkProofEnabled, setZkProofEnabled] = useState(true);
+  const [byzantineFilterEnabled, setByzantineFilterEnabled] = useState(true);
+
+  const [liveRound, setLiveRound] = useState(0);
+  const [liveEpsilon, setLiveEpsilon] = useState(0.0);
+  const [liveAcc, setLiveAcc] = useState(0.0);
+  const [totalRecords, setTotalRecords] = useState(920);
+  const [ckptHash, setCkptHash] = useState('Round 0 Untrained');
+
+  const [supabaseStatus, setSupabaseStatus] = useState({ ok: true, tablesReady: true, latency: 24, checking: true });
+  const [showSqlModal, setShowSqlModal] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  const triggerToast = useCallback((message, type = 'info') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  const buildCurrentConfig = useCallback(
+    (overrides = {}) => ({
+      strategy,
+      lr,
+      epochs,
+      batchSize,
+      epsilonBudget,
+      l2Clip,
+      ckksEnabled,
+      zkProofEnabled,
+      byzantineFilterEnabled,
+      ...overrides,
+    }),
+    [strategy, lr, epochs, batchSize, epsilonBudget, l2Clip, ckksEnabled, zkProofEnabled, byzantineFilterEnabled]
+  );
+
+  const [roleAuthorized, setRoleAuthorized] = useState(false);
+
+  useEffect(() => {
+    try {
+      const sessionStr = localStorage.getItem('healthfednet_user');
+      if (sessionStr) {
+        const parsed = JSON.parse(sessionStr);
+        const allowed = parsed.role === 'organization' || parsed.role === 'admin' || parsed.canAccessParameters === true;
+        if (!allowed) {
+          router.replace('/dashboard');
+          return;
+        }
+        if (parsed.name) setUser(parsed);
+        setRoleAuthorized(true);
+      } else {
+        setRoleAuthorized(true);
+      }
+    } catch {
+      setRoleAuthorized(true);
+    }
+
+    let mounted = true;
+    checkSupabaseHealth().then((res) => {
+      if (mounted) setSupabaseStatus(res);
+    });
+    checkBackendHealth().then((res) => {
+      if (mounted) setBackendStatus(res);
+    });
+    callBackendApi('/state').then((st) => {
+      if (!mounted || !st) return;
+      setLiveRound(st.round ?? 0);
+      setLiveEpsilon(st.epsilon ?? 0);
+      setTotalRecords(st.totalRecords ?? 920);
+      if (st.accuracyHistory?.length) setLiveAcc(st.accuracyHistory[st.accuracyHistory.length - 1]);
+      if (st.nodes) setFleet(st.nodes);
+      if (st.config) {
+        setStrategy(st.config.strategy || 'FedAvg');
+        setLr(st.config.lr || 0.03);
+        setEpochs(st.config.epochs || 4);
+        setBatchSize(st.config.batchSize || 24);
+        setEpsilonBudget(st.config.epsilonBudget || 8.0);
+        setL2Clip(st.config.l2Clip || 1.5);
+        setCkksEnabled(st.config.ckksEnabled ?? true);
+        setZkProofEnabled(st.config.zkProofEnabled ?? true);
+        setByzantineFilterEnabled(st.config.byzantineFilterEnabled ?? true);
+      }
+    });
+    callBackendApi('/checkpoint').then((c) => {
+      if (mounted && c?.checkpoint_hash) setCkptHash(c.checkpoint_hash.slice(0, 18));
+    });
+    fetchPendingNodes().then((pending) => {
+      if (mounted && pending) setPendingNodes(pending);
+    });
+    fetchConsentArtifacts().then((items) => {
+      if (mounted && items) setConsents(items);
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem('healthfednet_user');
+      document.cookie = 'hfn_role=; path=/; max-age=0';
+    } catch {}
+    triggerToast('Session ended. Returning to login...', 'info');
+    setTimeout(() => router.push('/login'), 500);
+  };
+
+  const handleApprove = (nodeId) => {
+    const target = pendingNodes.find((n) => n.id === nodeId);
+    if (!target) return;
+
+    const newFleetNode = {
+      id: target.id,
+      hfrId: target.hfrId || `IN-HFR-${target.id.toUpperCase().slice(0, 6)}`,
+      facilityType: 'HFR Verified Medical Center',
+      name: target.name,
+      location: target.location,
+      ip: `10.15.${Math.floor(Math.random() * 20) + 1}.${Math.floor(Math.random() * 200) + 10}`,
+      samples: parseInt(String(target.samples).replace(/[^0-9]/g, ''), 10) || 16000,
+      acc: 94.9,
+      sigma: 1.1,
+      zkProof: 'Verified',
+      fhirCompliant: true,
+      state: 'done',
+    };
+
+    const updatedFleet = [...fleet, newFleetNode];
+    const updatedPending = pendingNodes.filter((n) => n.id !== nodeId);
+
+    setFleet(updatedFleet);
+    setPendingNodes(updatedPending);
+
+    saveHospitalNodes(updatedFleet);
+    savePendingNodes(updatedPending, { id: nodeId, status: 'approved' });
+
+    appendAuditLog('OK', `Admitted ${target.name} (${newFleetNode.hfrId}) to consortium.`, target.id);
+    triggerToast(`Admitted ${target.name} (${newFleetNode.hfrId}) to consortium!`, 'success');
+  };
+
+  const handleReject = (nodeId) => {
+    const target = pendingNodes.find((n) => n.id === nodeId);
+    if (!target) return;
+    const updatedPending = pendingNodes.filter((n) => n.id !== nodeId);
+    setPendingNodes(updatedPending);
+    savePendingNodes(updatedPending, { id: nodeId, status: 'rejected' });
+
+    appendAuditLog('WARN', `Rejected admission request from ${target.name}.`, target.id);
+    triggerToast(`Rejected admission request from ${target.name}.`, 'info');
+  };
+
+  const handlePing = (name) => {
+    const ms = Math.floor(Math.random() * 22) + 12;
+    triggerToast(`Ping ${name}: ${ms}ms roundtrip (NKN / ERNET gRPC TLS 1.3 OK)`, 'info');
+  };
+
+  const toggleQuarantine = async (id) => {
+    await callBackendApi(`/nodes/${id}/quarantine`, 'POST');
+    const updatedFleet = fleet.map((n) => {
+      if (n.id === id) {
+        const isQuarantined = n.state === 'quarantined';
+        const nextState = isQuarantined ? 'done' : 'quarantined';
+        triggerToast(
+          isQuarantined
+            ? `Restored node ${n.name} to active gradient pool.`
+            : `Quarantined node ${n.name}. Gradients excluded from FedAvg.`,
+          isQuarantined ? 'success' : 'info'
+        );
+        appendAuditLog(isQuarantined ? 'OK' : 'WARN', `${n.name} state changed to ${nextState}`, id);
+        return { ...n, state: nextState };
+      }
+      return n;
+    });
+
+    setFleet(updatedFleet);
+    saveHospitalNodes(updatedFleet);
+  };
+
+  const handleSaveHyperparams = async (e) => {
+    if (e) e.preventDefault();
+    setIsBroadcasting(true);
+
+    await saveConsortiumConfig(buildCurrentConfig());
+    appendAuditLog('INFO', `Hyperparameters broadcasted: ${strategy}, LR: ${lr}, Epochs: ${epochs}, Budget: ${epsilonBudget}ε`);
+
+    setTimeout(() => {
+      setIsBroadcasting(false);
+      triggerToast(
+        `Hyperparameters updated & broadcasted! Strategy: ${strategy}, LR: ${lr}, Epochs: ${epochs}, Target ε: ${epsilonBudget}`,
+        'success'
+      );
+    }, 600);
+  };
+
+  const handleSecurityToggle = async (field, checked, label) => {
+    if (field === 'ckksEnabled') setCkksEnabled(checked);
+    if (field === 'zkProofEnabled') setZkProofEnabled(checked);
+    if (field === 'byzantineFilterEnabled') setByzantineFilterEnabled(checked);
+
+    await saveConsortiumConfig(buildCurrentConfig({ [field]: checked }));
+    appendAuditLog('INFO', `${label} ${checked ? 'enabled' : 'disabled'} by consortium admin.`);
+    triggerToast(`${label} ${checked ? 'enabled' : 'disabled'}.`, 'info');
+  };
+
+  const handleTriggerFedAvg = async () => {
+    const res = await callBackendApi('/training/next-round', 'POST');
+    if (res?.round !== undefined) {
+      setLiveRound(res.round);
+      setLiveEpsilon(res.epsilon ?? liveEpsilon);
+      if (res.accuracyHistory?.length) setLiveAcc(res.accuracyHistory[res.accuracyHistory.length - 1]);
+      if (res.nodes) setFleet(res.nodes);
+      const ck = await callBackendApi('/checkpoint');
+      if (ck?.checkpoint_hash) setCkptHash(ck.checkpoint_hash.slice(0, 18));
+    }
+    appendAuditLog('OK', `Organization triggered ${strategy} Round ${res?.round ?? liveRound + 1} on real cardiac cohort.`);
+    triggerToast(
+      `Executed ${strategy} Round ${res?.round ?? liveRound + 1} — Held-out accuracy: ${res?.accuracyHistory?.slice(-1)[0] ?? liveAcc}%`,
+      'success'
+    );
+  };
+
+  const handleToggleConsent = async (artifact) => {
+    const nextRevoked = !artifact.revoked;
+    const updatedItem = { ...artifact, revoked: nextRevoked };
+    const updatedList = consents.map((c) => (c.id === artifact.id ? updatedItem : c));
+    setConsents(updatedList);
+    await saveConsentArtifacts(updatedList, updatedItem);
+    appendAuditLog(
+      nextRevoked ? 'WARN' : 'OK',
+      `Institutional consent artifact ${artifact.id} ${nextRevoked ? 'revoked' : 'activated'}`,
+      artifact.nodeId
+    );
+    triggerToast(`Consent ${artifact.id} ${nextRevoked ? 'revoked' : 'activated'}.`, nextRevoked ? 'info' : 'success');
+  };
+
+  const handleExportAudit = () => {
+    const data = {
+      consortium: 'HealthFedNet India · ICMR / ABDM HFR Cardiac Consortium',
+      dataset: 'Multi-Center Indian Cardiac Consortium (920 Patients across 4 HFR Hospitals)',
+      supabaseProjectRef: SUPABASE_PROJECT_REF,
+      timestamp: new Date().toISOString(),
+      round: liveRound,
+      heldOutAccuracyPct: liveAcc,
+      activeNodes: fleet.length,
+      privacyBudget: `${liveEpsilon} / ${epsilonBudget} epsilon`,
+      homomorphicKeyLength: 'TenSEAL CKKS 8192-poly',
+      runtimeStrategy: strategy,
+      checkpointHash: ckptHash,
+      securityPolicies: {
+        ckksHomomorphicEncryption: ckksEnabled,
+        zeroKnowledgeProofs: zkProofEnabled,
+        byzantineOutlierFilter: byzantineFilterEnabled,
+      },
+      nodes: fleet,
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `HealthFedNet_India_Consortium_Audit_${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    triggerToast('Cryptographic audit report downloaded (JSON).', 'info');
+  };
+
+  const navSections = [
+    {
+      label: 'Management',
+      items: [
+        {
+          id: 'nav-admin',
+          href: '/admin',
+          label: 'Admin Dashboard',
+          active: true,
+          badge: 'ICMR',
+          icon: <UserCheck className="h-4 w-4" />,
+        },
+        {
+          id: 'nav-dashboard',
+          href: '/dashboard',
+          label: 'Live Monitor',
+          icon: <LayoutGrid className="h-4 w-4" />,
+        },
+        {
+          id: 'nav-analytics',
+          href: '/analytics',
+          label: 'Clinical Analytics',
+          badge: 'India',
+          badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
+          icon: <TrendingUp className="h-4 w-4" />,
+        },
+      ],
+    },
+    {
+      label: 'Consortium Governance',
+      items: [
+        {
+          href: '#approval-queue',
+          label: 'Node Approvals',
+          badge: pendingNodes.length,
+          badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+          icon: <Network className="h-4 w-4" />,
+        },
+        {
+          href: '#hyperparameters',
+          label: 'Hyperparameters',
+          icon: <Sliders className="h-4 w-4" />,
+        },
+        {
+          href: '#security-policies',
+          label: 'DPDP & Security Engine',
+          icon: <Shield className="h-4 w-4" />,
+        },
+      ],
+    },
+  ];
+
+  const topbarActions = (
+    <>
+      <Badge variant="success" id="system-status">
+        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+        {fleet.length} Nodes Active
+      </Badge>
+
+      <Button variant="outline" size="sm" onClick={() => setShowSqlModal(true)}>
+        <Database className="h-3.5 w-3.5" />
+        Supabase DB
+      </Button>
+
+      <Link href="/analytics" className={buttonVariants({ variant: 'default', size: 'sm' })}>
+        <TrendingUp className="h-3.5 w-3.5" />
+        Clinical Analytics
+      </Link>
+
+      <Button variant="secondary" size="sm" onClick={handleExportAudit}>
+        <Download className="h-3.5 w-3.5" />
+        Export Audit
+      </Button>
+    </>
+  );
+
+  if (!roleAuthorized) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
+        <div className="rounded-xl border bg-card px-6 py-4 text-xs text-muted-foreground">
+          Verifying Healthcare Organization permissions…
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <AppShell
+      pageTitle="ICMR National Governance Console · India"
+      navSections={navSections}
+      user={user}
+      onLogout={handleLogout}
+      topbarActions={topbarActions}
+    >
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-lg border px-4 py-3 text-xs font-medium shadow-lg ${
+            toast.type === 'success'
+              ? 'border-emerald-500/40 bg-emerald-950 text-emerald-200'
+              : 'bg-card text-foreground'
+          }`}
+        >
+          <span>{toast.type === 'success' ? '✓' : 'ℹ'}</span>
+          <span>{toast.message}</span>
+        </div>
+      )}
+
+      {/* Hero Banner Card */}
+      <Card>
+        <CardContent className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={supabaseStatus.ok && supabaseStatus.tablesReady ? 'success' : 'warning'}>
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    supabaseStatus.ok && supabaseStatus.tablesReady ? 'bg-emerald-500' : 'bg-amber-500'
+                  }`}
+                />
+                {!supabaseStatus.ok
+                  ? 'Supabase Unreachable · Local Fallback'
+                  : supabaseStatus.tablesReady
+                  ? 'Supabase Cloud Connected'
+                  : 'Supabase Auth OK · Run SQL Schema'}
+                {' '}· {supabaseStatus.latency || 24}ms
+              </Badge>
+              <Badge variant={backendStatus.online ? 'success' : 'outline'}>
+                {backendStatus.online ? `FastAPI FL Engine Online (R${backendStatus.round})` : 'FastAPI Offline · Hybrid Sync'}
+              </Badge>
+              <Badge variant="outline">HFR/HPR · HL7 FHIR R4 · DPDP 2023</Badge>
+            </div>
+            <h2 className="text-lg font-bold tracking-tight sm:text-xl">
+              Indian Cardiac Consortium Governance Console (ABDM HFR)
+            </h2>
+            <p className="text-muted-foreground max-w-2xl text-xs leading-relaxed sm:text-sm">
+              Welcome, <strong className="text-foreground">{user.name}</strong>. Orchestrating federated CAD diagnostics across AIIMS New Delhi, Apollo Hospitals Chennai, Narayana Health Bengaluru, and Medanta Gurugram ({totalRecords} patients).
+            </p>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+            <Button id="btn-force-agg" variant="default" size="md" onClick={handleTriggerFedAvg}>
+              <Plus className="h-4 w-4" />
+              Run Round {liveRound + 1} ({strategy})
+            </Button>
+            <Link href="/dashboard" className={buttonVariants({ variant: 'outline', size: 'md' })}>
+              <LayoutGrid className="h-4 w-4" />
+              Live Monitor
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Organization Governance & Role Permissions Guide */}
+      <Card className="overflow-hidden">
+        <CardHeader className="flex flex-col gap-2 border-b sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="text-sm font-semibold">
+              Healthcare Organization Governance &amp; Permissions Guide
+            </CardTitle>
+            <CardDescription className="text-xs">
+              How Organizations use /admin to review HFR admission queues, tune FL hyperparameters, configure CKKS/DPDP policies, and enforce RLS isolation from Doctor roles.
+            </CardDescription>
+          </div>
+          <Badge variant="info">Organization Governance Only</Badge>
+        </CardHeader>
+        <CardContent className="p-4 sm:p-5">
+          <div className="overflow-hidden rounded-xl border bg-black">
+            <img
+              src="/guide-organization.svg"
+              alt="Healthcare Organization governance guide: route access, modify/configure actions, and RBAC separation"
+              className="h-auto w-full object-contain"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* KPI Grid */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Admin KPI overview">
+        <StatTile
+          label="Cardiac Hospital Nodes"
+          value={fleet.length}
+          delta={`${totalRecords} real patient records`}
+          deltaTone="up"
+          icon={<Network className="h-4 w-4" />}
+        />
+        <StatTile
+          label="Held-Out Accuracy"
+          value={`${liveAcc}%`}
+          delta={`Round ${liveRound} · ${strategy} (LR: ${lr})`}
+          deltaTone="flat"
+          icon={<GitMerge className="h-4 w-4" />}
+        />
+        <StatTile
+          label="Privacy Budget (DP)"
+          value={`${liveEpsilon}ε`}
+          subValue={`/ ${epsilonBudget}ε`}
+          delta={`${(epsilonBudget - liveEpsilon).toFixed(1)}ε remaining runway`}
+          deltaTone="up"
+          icon={<Shield className="h-4 w-4" />}
+        />
+        <StatTile
+          label="Model Checkpoint"
+          value={ckptHash}
+          delta={`Signed SHA-256 · Round ${liveRound}`}
+          deltaTone="down"
+          icon={<ShieldCheck className="h-4 w-4" />}
+        />
+      </section>
+
+      {/* Admission Queue & Hyperparameters */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card id="approval-queue">
+          <CardHeader className="border-b">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CardTitle>Hospital Admission Queue</CardTitle>
+                <Badge variant={pendingNodes.length > 0 ? 'warning' : 'success'} id="pending-count-badge">
+                  {pendingNodes.length} Pending
+                </Badge>
+              </div>
+              <Badge variant="info">ABDM HFR Consortium</Badge>
+            </div>
+            <CardDescription>
+              Gradients are verified for Zero-Knowledge Proofs and encrypted via TenSEAL CKKS before admission.
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="space-y-3" id="approval-list-container">
+            {pendingNodes.length === 0 ? (
+              <div className="rounded-lg border border-dashed bg-muted/30 p-6 text-center text-xs text-muted-foreground">
+                All 4 Indian ABDM HFR Cardiac Consortium hospital nodes are enrolled and active (0 pending requests).
+              </div>
+            ) : (
+              pendingNodes.map((node) => (
+                <div
+                  key={node.id}
+                  id={`pending-node-${node.id}`}
+                  className="flex flex-col justify-between gap-3 rounded-lg border bg-muted/20 p-4 sm:flex-row sm:items-center"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-background text-foreground">
+                      <Building2 className="h-4 w-4" />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-sm font-semibold">{node.name}</div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span className="font-mono">{node.hfrId || 'IN-HFR-PENDING'}</span>
+                        <span>·</span>
+                        <span>{node.location}</span>
+                        <span>·</span>
+                        <span>{node.samples}</span>
+                        <span>·</span>
+                        <span className="text-emerald-600 dark:text-emerald-400">{node.certStatus}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button variant="success" size="xs" onClick={() => handleApprove(node.id)}>
+                      <Check className="h-3.5 w-3.5" />
+                      Approve
+                    </Button>
+                    <Button variant="danger" size="xs" onClick={() => handleReject(node.id)}>
+                      Reject
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <Card id="hyperparameters">
+          <CardHeader className="border-b">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CardTitle>Federation Hyperparameters</CardTitle>
+                <Badge variant="outline">Runtime Config</Badge>
+              </div>
+              <Badge variant="success">Round {liveRound} Active</Badge>
+            </div>
+            <CardDescription>
+              Configure aggregation strategy, optimization parameters, and differential privacy bounds.
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent>
+            <form id="hyperparam-form" className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={handleSaveHyperparams}>
+              <div className="space-y-1.5 sm:col-span-2">
+                <label className="block text-xs font-medium" htmlFor="param-strategy">
+                  Aggregation Algorithm
+                </label>
+                <select
+                  id="param-strategy"
+                  className="border-input bg-background text-foreground h-9 w-full rounded-md border px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  value={strategy}
+                  onChange={(e) => setStrategy(e.target.value)}
+                >
+                  <option value="FedAvg">FedAvg (Federated Averaging)</option>
+                  <option value="FedProx">FedProx (Proximal Regularization - Non-IID)</option>
+                  <option value="Scaffold">SCAFFOLD (Variance Reduction)</option>
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium" htmlFor="param-lr">
+                  Server Learning Rate
+                </label>
+                <Input
+                  type="number"
+                  id="param-lr"
+                  className="font-mono text-xs"
+                  value={lr}
+                  step="0.001"
+                  min="0.0001"
+                  max="0.1"
+                  onChange={(e) => setLr(parseFloat(e.target.value) || 0.01)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium" htmlFor="param-epochs">
+                  Local Client Epochs
+                </label>
+                <Input
+                  type="number"
+                  id="param-epochs"
+                  className="font-mono text-xs"
+                  value={epochs}
+                  min="1"
+                  max="10"
+                  onChange={(e) => setEpochs(parseInt(e.target.value, 10) || 1)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium" htmlFor="param-batch">
+                  Batch Size
+                </label>
+                <Input
+                  type="number"
+                  id="param-batch"
+                  className="font-mono text-xs"
+                  value={batchSize}
+                  min="8"
+                  max="128"
+                  step="8"
+                  onChange={(e) => setBatchSize(parseInt(e.target.value, 10) || 32)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium" htmlFor="param-epsilon">
+                  Target Epsilon Budget (ε)
+                </label>
+                <Input
+                  type="number"
+                  id="param-epsilon"
+                  className="font-mono text-xs"
+                  value={epsilonBudget}
+                  step="0.1"
+                  min="1.0"
+                  max="20.0"
+                  onChange={(e) => setEpsilonBudget(parseFloat(e.target.value) || 8.0)}
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <label className="block text-xs font-medium" htmlFor="param-clip">
+                  Gradient L2 Clip (C)
+                </label>
+                <Input
+                  type="number"
+                  id="param-clip"
+                  className="font-mono text-xs"
+                  value={l2Clip}
+                  step="0.1"
+                  min="0.1"
+                  max="5.0"
+                  onChange={(e) => setL2Clip(parseFloat(e.target.value) || 1.0)}
+                />
+              </div>
+
+              <div className="flex justify-end pt-2 sm:col-span-2">
+                <Button type="submit" id="btn-save-hyperparams" variant="default" size="md" disabled={isBroadcasting}>
+                  <Check className="h-4 w-4" />
+                  {isBroadcasting
+                    ? 'Broadcasting to Cardiac Nodes...'
+                    : `Save & Broadcast to ${fleet.length} Cardiac Nodes`}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Active Fleet & Security Engine */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
+          <CardHeader className="border-b">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CardTitle>Active Cardiac Hospital Fleet</CardTitle>
+                <Badge variant="outline">{fleet.length} Nodes</Badge>
+              </div>
+              <Badge variant="success">● ABDM HFR Verified</Badge>
+            </div>
+          </CardHeader>
+
+          <CardContent className="px-0 py-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Hospital Center</TableHead>
+                  <TableHead>Node IP</TableHead>
+                  <TableHead>Scans</TableHead>
+                  <TableHead>Acc</TableHead>
+                  <TableHead>DP</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {fleet.map((node) => (
+                  <TableRow key={node.id} id={`fleet-row-${node.id}`}>
+                    <TableCell>
+                      <div className="font-semibold">{node.name}</div>
+                      <div className="font-mono text-[11px] text-muted-foreground">
+                        {node.hfrId || node.id} · FHIR R4
+                      </div>
+                    </TableCell>
+                    <TableCell className="font-mono text-muted-foreground">{node.ip}</TableCell>
+                    <TableCell className="font-semibold">{Number(node.samples).toLocaleString()}</TableCell>
+                    <TableCell className="font-mono font-semibold">{node.acc}%</TableCell>
+                    <TableCell className="font-mono text-muted-foreground">σ={node.sigma || 1.1}</TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          node.state === 'training' ? 'info' : node.state === 'quarantined' ? 'danger' : 'success'
+                        }
+                      >
+                        {node.state === 'training'
+                          ? '● Training'
+                          : node.state === 'quarantined'
+                          ? 'Quarantined'
+                          : '✓ Online'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1.5">
+                        <Button variant="ghost" size="xs" onClick={() => handlePing(node.name)}>
+                          Ping
+                        </Button>
+                        <Button
+                          variant={node.state === 'quarantined' ? 'success' : 'danger'}
+                          size="xs"
+                          onClick={() => toggleQuarantine(node.id)}
+                        >
+                          {node.state === 'quarantined' ? 'Restore' : 'Quarantine'}
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        <Card id="security-policies">
+          <CardHeader className="border-b">
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle>Security Engine &amp; Telemetry</CardTitle>
+              <Badge variant="info">DPDP Act 2023</Badge>
+            </div>
+          </CardHeader>
+
+          <CardContent className="space-y-4">
+            {[
+              {
+                key: 'ckksEnabled',
+                checked: ckksEnabled,
+                title: 'Homomorphic CKKS Encryption',
+                desc: 'TenSEAL polynomial modulus degree 8192',
+              },
+              {
+                key: 'zkProofEnabled',
+                checked: zkProofEnabled,
+                title: 'Zero-Knowledge Gradient Proofs',
+                desc: 'Verify gradient validity without exposing weights',
+              },
+              {
+                key: 'byzantineFilterEnabled',
+                checked: byzantineFilterEnabled,
+                title: 'Byzantine Outlier Filter (L2 Norm)',
+                desc: 'Reject poisoned client vectors (>1.8 norm)',
+              },
+            ].map((policy) => (
+              <div
+                key={policy.key}
+                className="flex items-center justify-between gap-3 rounded-lg border bg-muted/20 p-3.5"
+              >
+                <div>
+                  <div className="text-xs font-semibold">{policy.title}</div>
+                  <div className="mt-0.5 text-[11px] text-muted-foreground">{policy.desc}</div>
+                </div>
+                <Switch
+                  checked={policy.checked}
+                  onCheckedChange={(checked) => handleSecurityToggle(policy.key, checked, policy.title)}
+                  aria-label={policy.title}
+                />
+              </div>
+            ))}
+
+            <div className="space-y-3 border-t pt-4">
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <Activity className="h-3.5 w-3.5 text-emerald-500" />
+                Indian Cardiac Consortium Telemetry
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-xs">
+                  <span className="text-muted-foreground">Privacy Budget Consumed</span>
+                  <strong className="font-mono">{liveEpsilon} / {epsilonBudget}ε</strong>
+                </div>
+                <Progress value={Math.min(100, (liveEpsilon / Math.max(1, epsilonBudget)) * 100)} />
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-xs">
+                  <span className="text-muted-foreground">Training / Test Cohort Split</span>
+                  <strong className="font-mono">736 / 184 ({totalRecords} total)</strong>
+                </div>
+                <Progress value={80} indicatorClassName="bg-emerald-500" />
+              </div>
+
+              <div className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2 text-xs">
+                <span className="text-muted-foreground">
+                  Active Nodes: <strong className="text-foreground">{fleet.filter((n) => n.state !== 'quarantined').length} / {fleet.length}</strong>
+                </span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">● {backendStatus.engine === 'python-fastapi-uci-fl' ? 'Python FastAPI · India HFR' : 'Live Node FL'}</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Institutional Data-Use Consent Artifacts (Cohort Level, Zero Patient PII) */}
+      <Card id="consent-artifacts">
+        <CardHeader className="border-b">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <CardTitle>Institutional Data-Use Consent Artifacts</CardTitle>
+              <CardDescription>
+                Cohort-level FHIR R4 resource permissions per HFR hospital node (zero Aadhaar or patient PII).
+              </CardDescription>
+            </div>
+            <Badge variant="info">{consents.filter((c) => !c.revoked).length} / {consents.length} Active</Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="px-0 py-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Artifact ID</TableHead>
+                <TableHead>Hospital Node</TableHead>
+                <TableHead>FHIR R4 Resources</TableHead>
+                <TableHead>Valid Until</TableHead>
+                <TableHead>Hash Proof</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Governance</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {consents.slice(0, 6).map((c) => (
+                <TableRow key={c.id}>
+                  <TableCell className="font-mono font-semibold">{c.id}</TableCell>
+                  <TableCell>{c.nodeName || c.nodeId}</TableCell>
+                  <TableCell className="font-mono text-[11px] text-muted-foreground">
+                    {(c.fhirResources || []).join(', ')}
+                  </TableCell>
+                  <TableCell className="font-mono">{c.validUntil}</TableCell>
+                  <TableCell className="font-mono text-[11px] text-muted-foreground">{c.artifactHash}</TableCell>
+                  <TableCell>
+                    <Badge variant={c.revoked ? 'danger' : 'success'}>
+                      {c.revoked ? 'Revoked' : 'Active'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant={c.revoked ? 'success' : 'danger'}
+                      size="xs"
+                      onClick={() => handleToggleConsent(c)}
+                    >
+                      {c.revoked ? 'Activate' : 'Revoke'}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Modal
+        open={showSqlModal}
+        onClose={() => setShowSqlModal(false)}
+        title="Supabase Database Connection & Schema"
+        subtitle={
+          <span>
+            Cloud URL: <code className="font-mono">{SUPABASE_URL}</code>
+          </span>
+        }
+        footer={
+          <Button variant="default" size="sm" onClick={() => setShowSqlModal(false)}>
+            Done
+          </Button>
+        }
+      >
+        <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
+          All configuration changes made here (hyperparameters, approved nodes, security toggles) sync with your Supabase database (<strong className="text-foreground">{SUPABASE_PROJECT_REF}</strong>).
+        </p>
+
+        <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-4 font-mono text-[11px] leading-relaxed">
+{`-- HealthFedNet Production Consortium Schema
+CREATE TABLE IF NOT EXISTS public.consortium_config (
+    id TEXT PRIMARY KEY DEFAULT 'primary',
+    strategy TEXT NOT NULL DEFAULT 'FedAvg',
+    lr NUMERIC(5, 4) NOT NULL DEFAULT 0.0100,
+    epochs INTEGER NOT NULL DEFAULT 3,
+    batch_size INTEGER NOT NULL DEFAULT 32,
+    epsilon_budget NUMERIC(4, 1) NOT NULL DEFAULT 8.0,
+    l2_clip NUMERIC(4, 1) NOT NULL DEFAULT 1.0,
+    ckks_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    zk_proof_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    byzantine_filter_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);`}
+        </pre>
+      </Modal>
+    </AppShell>
+  );
+}

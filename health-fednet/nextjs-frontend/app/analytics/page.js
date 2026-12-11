@@ -256,64 +256,6 @@ export default function AnalyticsPage() {
       onLogout={handleLogout}
       topbarActions={topbarActions}
     >
-      {/* Hero Summary Card */}
-      <Card>
-        <CardContent className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div className="space-y-2">
-            <h2 className="text-lg font-bold tracking-tight sm:text-xl">
-              Multi-Center Indian Cardiac CAD Validation (ABDM HFR Cohort)
-            </h2>
-            <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              Evaluating the federated Coronary Artery Disease (CAD) model on{' '}
-              <strong className="text-foreground">{analytics.totalRecords} clinical cardiac patient records</strong> across{' '}
-              AIIMS New Delhi, Apollo Hospitals Chennai, Narayana Health Bengaluru, and Medanta Gurugram ({analytics.testRecords} held-out test patients).
-              {analytics.round === 0 && ' Currently at untrained Round 0 baseline — run federated rounds to train across Indian centers.'}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 shrink-0">
-            <Badge variant="success">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              {analytics.hospitalDistributions.length || 4} ABDM HFR Centers
-            </Badge>
-            <Badge variant="info">{analytics.auroc} ROC-AUC</Badge>
-            <Badge variant="outline">{analytics.sensitivity}% Sensitivity</Badge>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Analytics Usage & Role Permissions Guide */}
-      <Card className="overflow-hidden">
-        <CardHeader className="flex flex-col gap-2 border-b sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="text-sm font-semibold">
-              Clinical Analytics Guide &amp; Role Boundaries
-            </CardTitle>
-            <CardDescription className="text-xs">
-              How to interpret live ROC thresholds, convergence gains, and Non-IID skew under your active Doctor or Organization permissions.
-            </CardDescription>
-          </div>
-          <Badge variant={isOrg ? 'info' : 'success'}>
-            {isOrg ? 'Organization Full Audit' : 'Doctor Clinical View'}
-          </Badge>
-        </CardHeader>
-        <CardContent className="grid gap-4 p-4 sm:p-5 lg:grid-cols-2">
-          <div className="overflow-hidden rounded-xl border bg-black">
-            <img
-              src="/guide-analytics.svg"
-              alt="Clinical Analytics usage workflow: convergence, ROC threshold tuning, Non-IID skew, and certificate export"
-              className="h-auto w-full object-contain"
-            />
-          </div>
-          <div className="overflow-hidden rounded-xl border bg-black">
-            <img
-              src={isOrg ? '/guide-organization.svg' : '/guide-doctor.svg'}
-              alt={isOrg ? 'Organization permissions and governance guide' : 'Doctor clinical permissions and restrictions guide'}
-              className="h-auto w-full object-contain"
-            />
-          </div>
-        </CardContent>
-      </Card>
-
       {/* KPI Row */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Clinical Metrics Overview">
         <StatTile
@@ -627,52 +569,52 @@ export default function AnalyticsPage() {
         </Card>
       )}
 
-      {/* Section 3: HL7 FHIR Cardiac Schema & Clinical Features */}
-      <Card>
-        <CardHeader className="border-b">
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle>HL7 FHIR R4 (ABDM) Cardiac Diagnosis &amp; Clinical Features</CardTitle>
-            <Badge variant="outline">13 Clinical Attributes · DPDP Zero PII</Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="grid gap-6 lg:grid-cols-2">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Diagnostic Target</TableHead>
-                <TableHead>SNOMED / ICD-10</TableHead>
-                <TableHead>FHIR R4</TableHead>
-                <TableHead>Live Score</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {FHIR_PATHOLOGY_CATALOG.map((row) => (
-                <TableRow key={row.key}>
-                  <TableCell className="font-semibold">{row.label}</TableCell>
-                  <TableCell className="font-mono text-[11px] text-muted-foreground">
-                    {row.snomedCode} · {row.icd10}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className="font-mono">{row.fhirResource}</Badge>
-                  </TableCell>
-                  <TableCell className="font-mono font-semibold">
-                    {row.key === 'cad' ? `${analytics.sensitivity}% Sens` : `${analytics.specificity}% Spec`}
-                  </TableCell>
+      {/* Collapsible HL7 FHIR R4 Reference */}
+      <details className="group rounded-xl border bg-card">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-3.5 text-sm font-semibold">
+          <span>HL7 FHIR R4 (ABDM) Schema &amp; 13 Clinical Features</span>
+          <Badge variant="outline" className="text-[11px]">Expand Reference</Badge>
+        </summary>
+        <div className="grid gap-6 border-t p-5 lg:grid-cols-2">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Diagnostic Target</TableHead>
+                  <TableHead>SNOMED / ICD-10</TableHead>
+                  <TableHead>FHIR R4</TableHead>
+                  <TableHead>Live Score</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {FHIR_PATHOLOGY_CATALOG.map((row) => (
+                  <TableRow key={row.key}>
+                    <TableCell className="font-semibold">{row.label}</TableCell>
+                    <TableCell className="font-mono text-[11px] text-muted-foreground">
+                      {row.snomedCode} · {row.icd10}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="font-mono">{row.fhirResource}</Badge>
+                    </TableCell>
+                    <TableCell className="font-mono font-semibold">
+                      {row.key === 'cad' ? `${analytics.sensitivity}% Sens` : `${analytics.specificity}% Spec`}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
 
           <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
             {UCI_CARDIAC_FEATURES.map((feat) => (
               <div key={feat.key} className="rounded-lg border bg-muted/20 p-2.5">
-                <div className="font-semibold truncate" title={feat.label}>{feat.label}</div>
+                <div className="truncate font-semibold" title={feat.label}>{feat.label}</div>
                 <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">LOINC {feat.loinc}</div>
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </details>
     </AppShell>
   );
 }

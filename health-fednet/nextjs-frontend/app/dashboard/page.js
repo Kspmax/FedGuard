@@ -440,112 +440,52 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
       onLogout={handleLogout}
       topbarActions={topbarActions}
     >
-      {/* Supabase Connectivity Banner */}
-      <Card className="py-3">
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 py-0">
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <Badge variant={supabaseStatus.ok && supabaseStatus.tablesReady ? 'success' : 'warning'}>
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  supabaseStatus.ok && supabaseStatus.tablesReady ? 'bg-emerald-500' : 'bg-amber-500'
-                }`}
-              />
-              {supabaseStatus.checking
-                ? 'Checking Supabase...'
-                : !supabaseStatus.ok
-                ? 'Supabase Offline · Local Mode'
-                : supabaseStatus.tablesReady
-                ? 'Supabase Cloud Live'
-                : 'Auth Connected · Tables Pending SQL'}
-            </Badge>
-            <Badge variant={backendStatus.online ? 'success' : 'warning'}>
-              {backendStatus.online
-                ? `${backendStatus.engine === 'python-fastapi-uci-fl' ? 'Python FastAPI · India HFR' : 'Live Indian HFR Engine'} (R${round})`
-                : 'Connecting FL Engine...'}
-            </Badge>
-            <span className="text-muted-foreground">
-              Project: <strong className="text-foreground font-mono">{SUPABASE_PROJECT_REF}</strong> · Latency:{' '}
-              <strong className="text-foreground font-mono">
-                {supabaseStatus.checking || supabaseStatus.latency === null ? '...' : `${supabaseStatus.latency}ms`}
-              </strong>{' '}
-              · Strategy:{' '}
-              <strong className="text-foreground">{runtimeConfig.strategy}</strong>
-            </span>
-          </div>
+      {/* Compact Status Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/20 px-3.5 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={supabaseStatus.ok && supabaseStatus.tablesReady ? 'success' : 'warning'}>
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                supabaseStatus.ok && supabaseStatus.tablesReady ? 'bg-emerald-500' : 'bg-amber-500'
+              }`}
+            />
+            {supabaseStatus.checking
+              ? 'Supabase...'
+              : !supabaseStatus.ok
+              ? 'Local Mode'
+              : supabaseStatus.tablesReady
+              ? 'Supabase Live'
+              : 'Auth OK'}
+          </Badge>
+          <Badge variant={backendStatus.online ? 'success' : 'warning'}>
+            {backendStatus.online
+              ? `${backendStatus.engine === 'python-fastapi-uci-fl' ? 'FastAPI' : 'FL Engine'} · R${round}`
+              : 'Connecting…'}
+          </Badge>
+          <span className="text-muted-foreground">
+            {runtimeConfig.strategy} · LR {runtimeConfig.lr}
+          </span>
+        </div>
 
-          {isOrg && (
-            <Button variant="outline" size="xs" onClick={() => setShowSqlModal(true)}>
-              <Database className="h-3.5 w-3.5" />
-              Supabase Schema Inspector
-            </Button>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Role Parameter Access Banner */}
-      <Card className="py-4">
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 py-0">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border bg-muted text-foreground">
-              {isOrg ? <Building2 className="h-4 w-4" /> : <Stethoscope className="h-4 w-4" />}
-            </div>
-            <div>
-              <div className="text-sm font-semibold">
-                {isOrg ? 'Organization Account: Full Parameter Access' : 'Doctor Account: Clinical Diagnostic View'}
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {isOrg
-                  ? 'Full permissions to inspect CKKS encrypted tensors, calibrate DP noise σ, and modify consortium hyperparameters.'
-                  : 'Viewing live clinical diagnostic accuracy. Consortium hyperparameters are strictly governed by Organization authority.'}
-              </div>
-            </div>
-          </div>
-
+        <div className="flex items-center gap-2">
           {isOrg ? (
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="font-mono">
-                LR: {runtimeConfig.lr} · CKKS: 8192 · σ: 1.1
-              </Badge>
+            <>
+              <Button variant="outline" size="xs" onClick={() => setShowSqlModal(true)}>
+                <Database className="h-3.5 w-3.5" />
+                Schema
+              </Button>
               <Link href="/admin" className={buttonVariants({ variant: 'default', size: 'xs' })}>
                 Tune Parameters →
               </Link>
-            </div>
+            </>
           ) : (
-            <Badge variant="success">
+            <Badge variant="outline" className="text-[11px]">
               <Lock className="h-3 w-3" />
-              Parameter Tuning Reserved for Organizations
+              Doctor Clinical View
             </Badge>
           )}
-        </CardContent>
-      </Card>
-
-      {/* Role Access & Usage Guide Diagram */}
-      <Card className="overflow-hidden">
-        <CardHeader className="flex flex-col gap-2 border-b sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="text-sm font-semibold">
-              {isOrg ? 'Organization Role, Governance & Modification Guide' : 'Doctor Role, Diagnostic Access & Restriction Guide'}
-            </CardTitle>
-            <CardDescription className="text-xs">
-              {isOrg
-                ? 'Permitted routes, consortium tuning workflows, and read/write governance authority for Healthcare Organizations.'
-                : 'Permitted clinical diagnostic workflows, route boundaries, and restricted governance actions for Doctors.'}
-            </CardDescription>
-          </div>
-          <Badge variant={isOrg ? 'info' : 'success'}>
-            {isOrg ? 'Organization Scope' : 'Doctor Scope'}
-          </Badge>
-        </CardHeader>
-        <CardContent className="p-4 sm:p-5">
-          <div className="overflow-hidden rounded-xl border bg-black">
-            <img
-              src={isOrg ? '/guide-organization.svg' : '/guide-doctor.svg'}
-              alt={isOrg ? 'Healthcare Organization role, route access, and modify permissions guide' : 'Doctor role, route access, and clinical permissions guide'}
-              className="h-auto w-full object-contain"
-            />
-          </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {/* KPI Row */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Key performance indicators">

@@ -456,73 +456,40 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* Hero Banner Card */}
-      <Card>
-        <CardContent className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={supabaseStatus.ok && supabaseStatus.tablesReady ? 'success' : 'warning'}>
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    supabaseStatus.ok && supabaseStatus.tablesReady ? 'bg-emerald-500' : 'bg-amber-500'
-                  }`}
-                />
-                {!supabaseStatus.ok
-                  ? 'Supabase Unreachable · Local Fallback'
-                  : supabaseStatus.tablesReady
-                  ? 'Supabase Cloud Connected'
-                  : 'Supabase Auth OK · Run SQL Schema'}
-                {' '}· {supabaseStatus.checking || supabaseStatus.latency === null ? '...' : `${supabaseStatus.latency}ms`}
-              </Badge>
-              <Badge variant={backendStatus.online ? 'success' : 'outline'}>
-                {backendStatus.online ? `FastAPI FL Engine Online (R${backendStatus.round})` : 'FastAPI Offline · Hybrid Sync'}
-              </Badge>
-              <Badge variant="outline">HFR/HPR · HL7 FHIR R4 · DPDP 2023</Badge>
-            </div>
-            <h2 className="text-lg font-bold tracking-tight sm:text-xl">
-              Indian Cardiac Consortium Governance Console (ABDM HFR)
-            </h2>
-            <p className="text-muted-foreground max-w-2xl text-xs leading-relaxed sm:text-sm">
-              Welcome, <strong className="text-foreground">{user.name}</strong>. Orchestrating federated CAD diagnostics across AIIMS New Delhi, Apollo Hospitals Chennai, Narayana Health Bengaluru, and Medanta Gurugram ({totalRecords} patients).
-            </p>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-            <Button id="btn-force-agg" variant="default" size="md" onClick={handleTriggerFedAvg}>
-              <Plus className="h-4 w-4" />
-              Run Round {liveRound + 1} ({strategy})
-            </Button>
-            <Link href="/dashboard" className={buttonVariants({ variant: 'outline', size: 'md' })}>
-              <LayoutGrid className="h-4 w-4" />
-              Live Monitor
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Organization Governance & Role Permissions Guide */}
-      <Card className="overflow-hidden">
-        <CardHeader className="flex flex-col gap-2 border-b sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="text-sm font-semibold">
-              Healthcare Organization Governance &amp; Permissions Guide
-            </CardTitle>
-            <CardDescription className="text-xs">
-              How Organizations use /admin to review HFR admission queues, tune FL hyperparameters, configure CKKS/DPDP policies, and enforce RLS isolation from Doctor roles.
-            </CardDescription>
-          </div>
-          <Badge variant="info">Organization Governance Only</Badge>
-        </CardHeader>
-        <CardContent className="p-4 sm:p-5">
-          <div className="overflow-hidden rounded-xl border bg-black">
-            <img
-              src="/guide-organization.svg"
-              alt="Healthcare Organization governance guide: route access, modify/configure actions, and RBAC separation"
-              className="h-auto w-full object-contain"
+      {/* Compact Action & Status Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <Badge variant={supabaseStatus.ok && supabaseStatus.tablesReady ? 'success' : 'warning'}>
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                supabaseStatus.ok && supabaseStatus.tablesReady ? 'bg-emerald-500' : 'bg-amber-500'
+              }`}
             />
-          </div>
-        </CardContent>
-      </Card>
+            {!supabaseStatus.ok
+              ? 'Local Mode'
+              : supabaseStatus.tablesReady
+              ? 'Supabase Live'
+              : 'Auth OK'}
+            {' · '}
+            {supabaseStatus.checking || supabaseStatus.latency === null ? '...' : `${supabaseStatus.latency}ms`}
+          </Badge>
+          <Badge variant={backendStatus.online ? 'success' : 'outline'}>
+            {backendStatus.online ? `FastAPI Online · R${backendStatus.round}` : 'Hybrid FL Sync'}
+          </Badge>
+          <span className="hidden text-muted-foreground sm:inline">ABDM HFR · DPDP Act 2023</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button id="btn-force-agg" variant="default" size="sm" onClick={handleTriggerFedAvg}>
+            <Plus className="h-3.5 w-3.5" />
+            Run Round {liveRound + 1} ({strategy})
+          </Button>
+          <Link href="/dashboard" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            <LayoutGrid className="h-3.5 w-3.5" />
+            Monitor
+          </Link>
+        </div>
+      </div>
 
       {/* KPI Grid */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Admin KPI overview">
@@ -557,70 +524,63 @@ export default function AdminPage() {
         />
       </section>
 
-      {/* Admission Queue & Hyperparameters */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      {/* Pending Admission Queue (only rendered when requests exist) */}
+      {pendingNodes.length > 0 && (
         <Card id="approval-queue">
           <CardHeader className="border-b">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CardTitle>Hospital Admission Queue</CardTitle>
-                <Badge variant={pendingNodes.length > 0 ? 'warning' : 'success'} id="pending-count-badge">
+                <Badge variant="warning" id="pending-count-badge">
                   {pendingNodes.length} Pending
                 </Badge>
               </div>
               <Badge variant="info">ABDM HFR Consortium</Badge>
             </div>
-            <CardDescription>
-              Gradients are verified for Zero-Knowledge Proofs and encrypted via TenSEAL CKKS before admission.
-            </CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-3" id="approval-list-container">
-            {pendingNodes.length === 0 ? (
-              <div className="rounded-lg border border-dashed bg-muted/30 p-6 text-center text-xs text-muted-foreground">
-                All 4 Indian ABDM HFR Cardiac Consortium hospital nodes are enrolled and active (0 pending requests).
-              </div>
-            ) : (
-              pendingNodes.map((node) => (
-                <div
-                  key={node.id}
-                  id={`pending-node-${node.id}`}
-                  className="flex flex-col justify-between gap-3 rounded-lg border bg-muted/20 p-4 sm:flex-row sm:items-center"
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-background text-foreground">
-                      <Building2 className="h-4 w-4" />
-                    </div>
-                    <div className="space-y-1">
-                      <div className="text-sm font-semibold">{node.name}</div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <span className="font-mono">{node.hfrId || 'IN-HFR-PENDING'}</span>
-                        <span>·</span>
-                        <span>{node.location}</span>
-                        <span>·</span>
-                        <span>{node.samples}</span>
-                        <span>·</span>
-                        <span className="text-emerald-600 dark:text-emerald-400">{node.certStatus}</span>
-                      </div>
-                    </div>
+            {pendingNodes.map((node) => (
+              <div
+                key={node.id}
+                id={`pending-node-${node.id}`}
+                className="flex flex-col justify-between gap-3 rounded-lg border bg-muted/20 p-4 sm:flex-row sm:items-center"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-background text-foreground">
+                    <Building2 className="h-4 w-4" />
                   </div>
-
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Button variant="success" size="xs" onClick={() => handleApprove(node.id)}>
-                      <Check className="h-3.5 w-3.5" />
-                      Approve
-                    </Button>
-                    <Button variant="danger" size="xs" onClick={() => handleReject(node.id)}>
-                      Reject
-                    </Button>
+                  <div className="space-y-1">
+                    <div className="text-sm font-semibold">{node.name}</div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <span className="font-mono">{node.hfrId || 'IN-HFR-PENDING'}</span>
+                      <span>·</span>
+                      <span>{node.location}</span>
+                      <span>·</span>
+                      <span>{node.samples}</span>
+                      <span>·</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">{node.certStatus}</span>
+                    </div>
                   </div>
                 </div>
-              ))
-            )}
+
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button variant="success" size="xs" onClick={() => handleApprove(node.id)}>
+                    <Check className="h-3.5 w-3.5" />
+                    Approve
+                  </Button>
+                  <Button variant="danger" size="xs" onClick={() => handleReject(node.id)}>
+                    Reject
+                  </Button>
+                </div>
+              </div>
+            ))}
           </CardContent>
         </Card>
+      )}
 
-        <Card id="hyperparameters">
+      {/* Hyperparameters */}
+      <Card id="hyperparameters">
           <CardHeader className="border-b">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -742,7 +702,6 @@ export default function AdminPage() {
             </form>
           </CardContent>
         </Card>
-      </div>
 
       {/* Active Fleet & Security Engine */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -757,7 +716,7 @@ export default function AdminPage() {
             </div>
           </CardHeader>
 
-          <CardContent className="px-0 py-0">
+          <CardContent className="overflow-x-auto px-0 py-0">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -908,7 +867,7 @@ export default function AdminPage() {
             <Badge variant="info">{consents.filter((c) => !c.revoked).length} / {consents.length} Active</Badge>
           </div>
         </CardHeader>
-        <CardContent className="px-0 py-0">
+        <CardContent className="overflow-x-auto px-0 py-0">
           <Table>
             <TableHeader>
               <TableRow>

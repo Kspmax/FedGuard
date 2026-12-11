@@ -246,15 +246,15 @@ export default function LoginPage() {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:items-start">
+      <main className="mx-auto flex max-w-md flex-col justify-center px-4 py-8 sm:px-6 sm:py-12">
         {/* Auth Card */}
-        <Card>
+        <Card className="w-full">
           <CardHeader className="border-b">
             <CardTitle className="text-xl">{authMode === 'signin' ? 'Sign In' : 'Create Account'}</CardTitle>
             <CardDescription>
               {authMode === 'signin'
-                ? 'Sign in to access clinical diagnostics or consortium parameters.'
-                : 'Register a new Doctor or Organization in the Supabase database.'}
+                ? 'Access clinical diagnostics or consortium governance.'
+                : 'Register a Doctor or Organization account.'}
             </CardDescription>
           </CardHeader>
 
@@ -341,12 +341,9 @@ export default function LoginPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-medium" htmlFor="login-password">
-                      Password
-                    </label>
-                    <span className="text-[11px] text-muted-foreground">Demo pre-filled</span>
-                  </div>
+                  <label className="block text-xs font-medium" htmlFor="login-password">
+                    Password
+                  </label>
                   <div className="relative">
                     <Input
                       id="login-password"
@@ -367,13 +364,6 @@ export default function LoginPage() {
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
-                </div>
-
-                <div className="rounded-lg border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
-                  <strong className="text-foreground">
-                    {selectedRole === 'organization' ? 'Organization Account:' : 'Doctor Account:'}
-                  </strong>{' '}
-                  {PRECONFIGURED_USERS[selectedRole]?.perms}
                 </div>
 
                 <Button type="submit" id="login-submit" variant="default" size="lg" className="w-full" disabled={isLoading}>
@@ -483,107 +473,16 @@ export default function LoginPage() {
             )}
 
             <p className="text-center text-xs text-muted-foreground">
-              Secured by <strong className="text-foreground">Supabase Auth &amp; DPDP Act 2023</strong>.{' '}
               <Link href="/cookies" className="underline hover:text-foreground">
                 Privacy Policy
               </Link>
-              .
+              {' · '}
+              <Link href="/" className="underline hover:text-foreground">
+                Home
+              </Link>
             </p>
           </CardContent>
         </Card>
-
-        {/* Role Comparison Info Panel */}
-        <div className="space-y-5">
-          <div className="space-y-2">
-            <Badge variant="success">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              Consortium Security Active · Role-Based Access
-            </Badge>
-            <h2 className="text-2xl font-bold tracking-tight">Doctor vs Organization Access</h2>
-            <p className="text-sm text-muted-foreground">
-              HealthFedNet enforces zero-trust data sovereignty. Access privileges are differentiated according to organizational and clinical roles:
-            </p>
-          </div>
-
-          <Card className="relative overflow-hidden py-4">
-            <div className="absolute top-0 left-0 h-full w-1 bg-sky-500" />
-            <CardContent className="space-y-1.5 py-0">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-2 text-sm font-semibold">
-                  <Building2 className="h-4 w-4 text-sky-500" />
-                  Healthcare Organization
-                </span>
-                <Badge variant="info">Full Parameter Access</Badge>
-              </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Direct access to model parameters, differential privacy budgets (ε, δ), CKKS homomorphic encryption polynomial degree, Byzantine fault thresholds, and hospital node approvals.
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="relative overflow-hidden py-4">
-            <div className="absolute top-0 left-0 h-full w-1 bg-emerald-500" />
-            <CardContent className="space-y-1.5 py-0">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-2 text-sm font-semibold">
-                  <Stethoscope className="h-4 w-4 text-emerald-500" />
-                  Doctor / Physician
-                </span>
-                <Badge variant="success">Clinical Diagnostics</Badge>
-              </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Cardiac CAD risk screening (13 clinical biomarkers), live ROC operating threshold tuning, confusion matrix validation, and per-hospital cohort analysis without parameter exposure.
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="overflow-hidden">
-            <CardHeader className="flex flex-row items-center justify-between border-b py-3">
-              <div>
-                <CardTitle className="text-xs font-semibold">
-                  {(authMode === 'signup' ? signUpRole : selectedRole) === 'organization'
-                    ? 'Organization Access & Governance Map'
-                    : 'Doctor Role, Access & Restriction Map'}
-                </CardTitle>
-                <CardDescription className="text-[11px]">
-                  Live preview for selected {(authMode === 'signup' ? signUpRole : selectedRole) === 'organization' ? 'Healthcare Organization' : 'Doctor'} role
-                </CardDescription>
-              </div>
-              <Badge variant={(authMode === 'signup' ? signUpRole : selectedRole) === 'organization' ? 'info' : 'success'}>
-                {(authMode === 'signup' ? signUpRole : selectedRole) === 'organization' ? 'Organization' : 'Doctor'}
-              </Badge>
-            </CardHeader>
-            <CardContent className="p-3">
-              <div className="overflow-hidden rounded-lg border bg-black">
-                <img
-                  src={(authMode === 'signup' ? signUpRole : selectedRole) === 'organization' ? '/guide-organization.svg' : '/guide-doctor.svg'}
-                  alt={
-                    (authMode === 'signup' ? signUpRole : selectedRole) === 'organization'
-                      ? 'Healthcare Organization permissions, routes, and governance guide'
-                      : 'Doctor clinical access, route scope, and restrictions guide'
-                  }
-                  className="h-auto w-full object-contain"
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          <div className="grid grid-cols-2 gap-3">
-            {[
-              { label: 'ABDM HFR hospitals', value: '4 / 4' },
-              { label: 'Clinical cardiac records', value: '920' },
-              { label: 'Train / Test cohort split', value: '735 / 185' },
-              { label: 'Data stays local', value: '100%' },
-            ].map((s) => (
-              <Card key={s.label} className="py-4">
-                <CardContent className="py-0">
-                  <div className="font-mono text-xl font-bold">{s.value}</div>
-                  <div className="mt-1 text-xs text-muted-foreground">{s.label}</div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
       </main>
     </div>
   );

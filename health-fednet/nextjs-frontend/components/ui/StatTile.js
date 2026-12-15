@@ -45,12 +45,16 @@ export function StatTile({
           )}
         </div>
 
-        <div className="mt-2.5 flex items-baseline gap-1.5">
-          <span id={valueId} className="font-mono text-2xl font-bold tracking-tight text-foreground">
+        <div className="mt-2.5 flex min-w-0 items-baseline gap-1.5">
+          <span
+            id={valueId}
+            title={typeof value === 'string' || typeof value === 'number' ? String(value) : undefined}
+            className="min-w-0 truncate font-mono text-2xl font-bold tracking-tight tabular-nums text-foreground"
+          >
             {value}
           </span>
           {subValue && (
-            <span className="font-mono text-xs text-muted-foreground">{subValue}</span>
+            <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{subValue}</span>
           )}
         </div>
 

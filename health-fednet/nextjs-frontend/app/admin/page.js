@@ -12,10 +12,15 @@ import {
   GitMerge,
   LayoutGrid,
   Network,
+  Pause,
+  Play,
   Plus,
+  RotateCcw,
   Shield,
   ShieldCheck,
+  SkipForward,
   Sliders,
+  Square,
   TrendingUp,
   UserCheck,
 } from 'lucide-react';
@@ -76,6 +81,8 @@ export default function AdminPage() {
   const [byzantineFilterEnabled, setByzantineFilterEnabled] = useState(true);
 
   const [liveRound, setLiveRound] = useState(0);
+  const [livePaused, setLivePaused] = useState(false);
+  const [liveStopped, setLiveStopped] = useState(false);
   const [liveEpsilon, setLiveEpsilon] = useState(0.0);
   const [liveAcc, setLiveAcc] = useState(0.0);
   const [totalRecords, setTotalRecords] = useState(920);
@@ -154,6 +161,8 @@ export default function AdminPage() {
     const [st, ck] = await Promise.all([callBackendApi('/state'), callBackendApi('/checkpoint')]);
     if (!st) throw new Error('Unable to sync consortium state');
     setLiveRound(st.round ?? 0);
+    setLivePaused(Boolean(st.isPaused));
+    setLiveStopped(Boolean(st.isStopped));
     setLiveEpsilon(st.epsilon ?? 0);
     setTotalRecords(st.totalRecords ?? 920);
     if (st.totalTrain !== undefined) setTotalTrainRecords(st.totalTrain);
@@ -171,7 +180,10 @@ export default function AdminPage() {
       setZkProofEnabled(st.config.zkProofEnabled ?? true);
       setByzantineFilterEnabled(st.config.byzantineFilterEnabled ?? true);
     }
-    if (ck?.checkpoint_hash) setCkptHash(ck.checkpoint_hash.slice(0, 18));
+    if (ck?.checkpoint_hash) {
+      const cleanHash = String(ck.checkpoint_hash).replace(/^sha256:/i, '');
+      setCkptHash(cleanHash.slice(0, 12));
+    }
   }, []);
 
   const liveSync = useLiveSync(syncAdminState, {
@@ -311,24 +323,38 @@ export default function AdminPage() {
     triggerToast(`${label} ${checked ? 'enabled' : 'disabled'}.`, 'info');
   };
 
-  const handleTriggerFedAvg = async () => {
+  const runAdminTrainingAction = async (action, extraBody = {}) => {
     if (isSteppingRound) return;
     setIsSteppingRound(true);
     try {
-      const res = await callBackendApi('/training/next-round', 'POST');
-      if (res?.round !== undefined) {
-        setLiveRound(res.round);
-        setLiveEpsilon(res.epsilon ?? liveEpsilon);
-        if (res.accuracyHistory?.length) setLiveAcc(res.accuracyHistory[res.accuracyHistory.length - 1]);
-        if (res.nodes) setFleet(res.nodes);
-        const ck = await callBackendApi('/checkpoint');
-        if (ck?.checkpoint_hash) setCkptHash(ck.checkpoint_hash.slice(0, 18));
+      const res = await fetch('/api/fl/training', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, ...extraBody }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        triggerToast(data?.error || `Training command failed (${res.status}).`, 'info');
+        return;
       }
-      appendAuditLog('OK', `Organization triggered ${strategy} Round ${res?.round ?? liveRound + 1} on real cardiac cohort.`);
-      triggerToast(
-        `Executed ${strategy} Round ${res?.round ?? liveRound + 1} — Held-out accuracy: ${res?.accuracyHistory?.slice(-1)[0] ?? liveAcc}%`,
-        'success'
-      );
+      if (data.round !== undefined) setLiveRound(data.round);
+      if (data.isPaused !== undefined) setLivePaused(Boolean(data.isPaused));
+      if (data.isStopped !== undefined) setLiveStopped(Boolean(data.isStopped));
+      if (data.epsilon !== undefined) setLiveEpsilon(data.epsilon);
+      if (data.accuracyHistory?.length) setLiveAcc(data.accuracyHistory[data.accuracyHistory.length - 1]);
+      if (data.nodes) setFleet(data.nodes);
+      const ck = await callBackendApi('/checkpoint');
+      if (ck?.checkpoint_hash) setCkptHash(String(ck.checkpoint_hash).replace(/^sha256:/i, '').slice(0, 12));
+
+      const labels = {
+        'next-round': `Round ${data.round ?? liveRound + 1} complete (${data.accuracyHistory?.slice(-1)[0] ?? liveAcc}% acc)`,
+        'run-batch': `Batch complete — now at Round ${data.round}`,
+        pause: `Training paused at Round ${data.round}`,
+        resume: `Training resumed from Round ${data.round}`,
+        stop: `Training stopped cleanly at Round ${data.round}`,
+        reset: 'Consortium model reset cleanly to Round 0',
+      };
+      triggerToast(labels[action] || 'Training updated.', action === 'stop' || action === 'pause' ? 'info' : 'success');
     } finally {
       setIsSteppingRound(false);
     }
@@ -433,40 +459,49 @@ export default function AdminPage() {
   const adminTourSteps = useMemo(
     () => [
       {
+        id: 'admin-quickrun',
+        targetId: 'admin-quickrun',
+        badge: 'Step 1 · Start / Pause / Stop',
+        title: 'Run or Control Training Right Here',
+        description:
+          'Use these quick governance controls to run +1 Round or +5 Rounds, Pause/Resume aggregation, Stop training, or Reset back to Round 0 without leaving this page.',
+        highlights: ['+1 / +5 Rounds', 'Pause / Resume', 'Stop & Reset R0'],
+      },
+      {
         id: 'admin-hyperparams',
         targetId: 'hyperparameters',
-        badge: 'Admin Step 1 · Policy',
-        title: 'Set Presets & Federated Hyperparameters',
+        badge: 'Step 2 · Easy Presets & Rules',
+        title: 'Pick a Preset or Adjust Training Settings',
         description:
-          'Pick a verified preset (DP Strict, ABDM Balanced, Fast Sync) or customize learning rate, strategy, and ε budget, then broadcast to all active cardiac centers.',
-        highlights: ['FedAvg / FedProx / SCAFFOLD', 'DP ε Bounds', 'Live Broadcast'],
+          'Not sure which values to use? Click "Balanced (Recommended)" or "Strict Privacy", review the plain-English helper under any setting, and click Save & Broadcast.',
+        highlights: ['Balanced Preset', 'Plain-English Hints', 'Live Broadcast'],
       },
       {
         id: 'admin-fleet',
         targetId: 'fleet-card',
-        badge: 'Admin Step 2 · Hospital Fleet',
-        title: 'Probe Latency & Quarantine Nodes',
+        badge: 'Step 3 · Hospital Nodes',
+        title: 'Monitor Latency & Isolate Faulty Nodes',
         description:
-          'Ping individual hospital gateways in real time to verify node health, or quarantine/restore suspicious nodes without restarting training.',
-        highlights: ['Live Ping (ms)', 'Byzantine Quarantine'],
+          'Click Ping on any hospital center to test response speed in milliseconds, or click Quarantine to exclude abnormal hospital weights from aggregation.',
+        highlights: ['Live Ping (ms)', 'One-Click Quarantine'],
       },
       {
         id: 'admin-security',
         targetId: 'security-policies',
-        badge: 'Admin Step 3 · Cryptographic Stack',
-        title: 'Toggle CKKS Encryption, ZKP & Outlier Gate',
+        badge: 'Step 4 · Privacy & Safety',
+        title: 'Keep Encryption & Privacy Limits Protected',
         description:
-          'Control TenSEAL CKKS ciphertext aggregation, zero-knowledge gradient verification, and cosine similarity outlier filtering.',
-        highlights: ['CKKS 8192-poly', 'ZK Proofs', 'Privacy Runway'],
+          'Verify Homomorphic CKKS Encryption and Gradient Commitments are toggled on and confirm remaining Differential Privacy (ε) runway stays safe.',
+        highlights: ['CKKS 8192-poly', 'DP Budget Runway'],
       },
       {
         id: 'admin-consent',
         targetId: 'consent-artifacts',
-        badge: 'After Setup · Audit & Launch',
-        title: 'Verify Consent Artifacts & Run Rounds',
+        badge: 'After the Run · Screen & Export',
+        title: 'Verify Consents, Export Audit & Screen Patients',
         description:
-          'Revoke or reactivate institutional FHIR R4 cohort consent artifacts at any time, then launch rounds cleanly from Live Monitor.',
-        highlights: ['Zero Patient PII', 'Audit JSON Export'],
+          'Once rounds finish, review consent artifacts below, click Export Audit in the topbar, or open the Live Monitor walkthrough to run CAD screenings and ROC analytics.',
+        highlights: ['Export Audit JSON', 'CAD Screener', 'ROC Thresholds'],
         postRun: true,
         action: {
           label: 'Open Live Monitor Tour',
@@ -480,15 +515,14 @@ export default function AdminPage() {
   const topbarActions = (
     <>
       <HowToRunButton size="sm" variant="outline" steps={adminTourSteps} />
-      <Badge variant="success" id="system-status">
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-        {fleet.length} Nodes Active
+      <Badge variant={liveStopped ? 'danger' : livePaused ? 'warning' : 'success'} id="system-status">
+        <span
+          className={`h-1.5 w-1.5 rounded-full ${
+            liveStopped ? 'bg-red-500' : livePaused ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'
+          }`}
+        />
+        {fleet.length} Nodes · R{liveRound}
       </Badge>
-
-      <Button variant="outline" size="sm" onClick={() => setShowSqlModal(true)}>
-        <Database className="h-3.5 w-3.5" />
-        Supabase DB
-      </Button>
 
       <Link href="/analytics" className={buttonVariants({ variant: 'default', size: 'sm' })}>
         <TrendingUp className="h-3.5 w-3.5" />
@@ -534,8 +568,11 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* Compact Action & Real-Time Sync Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 px-4 py-2.5">
+      {/* Admin Governance Command & Sync Bar */}
+      <div
+        id="admin-quickrun"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 px-4 py-3"
+      >
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <LiveSyncBadge
             isSyncing={liveSync.isSyncing}
@@ -560,16 +597,59 @@ export default function AdminPage() {
             {' · '}
             {supabaseStatus.checking || supabaseStatus.latency === null ? '...' : `${supabaseStatus.latency}ms`}
           </Badge>
-          <Badge variant={backendStatus.online ? 'success' : 'outline'}>
-            {backendStatus.online ? `FastAPI Online · R${backendStatus.round}` : 'Hybrid FL Sync'}
-          </Badge>
-          <span className="hidden text-muted-foreground sm:inline">ABDM HFR · DPDP Act 2023</span>
+          <Button variant="ghost" size="xs" onClick={() => setShowSqlModal(true)} title="Inspect Supabase SQL schema">
+            <Database className="h-3.5 w-3.5" />
+            Schema
+          </Button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button id="btn-force-agg" variant="default" size="sm" onClick={handleTriggerFedAvg} disabled={isSteppingRound}>
-            <Plus className="h-3.5 w-3.5" />
-            {isSteppingRound ? `Running R${liveRound + 1}…` : `Run Round ${liveRound + 1} (${strategy})`}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            id="btn-force-agg"
+            variant="default"
+            size="sm"
+            onClick={() => runAdminTrainingAction('next-round')}
+            disabled={isSteppingRound || liveStopped}
+          >
+            <SkipForward className="h-3.5 w-3.5" />
+            +1 Round
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => runAdminTrainingAction('run-batch', { count: 5 })}
+            disabled={isSteppingRound || liveStopped}
+          >
+            <Play className="h-3.5 w-3.5" />
+            +5 Rounds
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => runAdminTrainingAction(livePaused ? 'resume' : 'pause')}
+            disabled={isSteppingRound || liveStopped}
+          >
+            {livePaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+            {livePaused ? 'Resume' : 'Pause'}
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => runAdminTrainingAction('stop')}
+            disabled={isSteppingRound || liveStopped}
+          >
+            <Square className="h-3 w-3" />
+            Stop
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => runAdminTrainingAction('reset')}
+            disabled={isSteppingRound}
+            title="Reset consortium back to Round 0"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset
           </Button>
           <Link href="/dashboard" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
             <LayoutGrid className="h-3.5 w-3.5" />
@@ -581,16 +661,16 @@ export default function AdminPage() {
       {/* KPI Grid */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Admin KPI overview">
         <StatTile
-          label="Cardiac Hospital Nodes"
+          label="Active Hospitals"
           value={fleet.length}
-          delta={`${totalRecords} real patient records`}
+          delta={`${totalRecords} cardiac records across consortium`}
           deltaTone="up"
           icon={<Network className="h-4 w-4" />}
         />
         <StatTile
-          label="Held-Out Accuracy"
+          label="Model Accuracy"
           value={`${liveAcc}%`}
-          delta={`Round ${liveRound} · ${strategy} (LR: ${lr})`}
+          delta={`Round ${liveRound} · ${strategy} (LR ${lr})`}
           deltaTone="flat"
           icon={<GitMerge className="h-4 w-4" />}
         />
@@ -598,36 +678,44 @@ export default function AdminPage() {
           label="Privacy Budget (DP)"
           value={`${liveEpsilon}ε`}
           subValue={`/ ${epsilonBudget}ε`}
-          delta={`${(epsilonBudget - liveEpsilon).toFixed(1)}ε remaining runway`}
+          delta={`${Math.max(0, epsilonBudget - liveEpsilon).toFixed(1)}ε safety margin remaining`}
           deltaTone="up"
           icon={<Shield className="h-4 w-4" />}
         />
         <StatTile
-          label="Model Checkpoint"
+          label="Checkpoint Hash"
           value={ckptHash}
-          delta={`Signed SHA-256 · Round ${liveRound}`}
+          delta={`Verified SHA-256 · Round ${liveRound}`}
           deltaTone="down"
           icon={<ShieldCheck className="h-4 w-4" />}
         />
       </section>
 
-      {/* Pending Admission Queue (only rendered when requests exist) */}
-      {pendingNodes.length > 0 && (
-        <Card id="approval-queue">
-          <CardHeader className="border-b">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <CardTitle>Hospital Admission Queue</CardTitle>
-                <Badge variant="warning" id="pending-count-badge">
-                  {pendingNodes.length} Pending
-                </Badge>
-              </div>
-              <Badge variant="info">ABDM HFR Consortium</Badge>
+      {/* Hospital Admission Queue (Always rendered so sidebar navigation & guide never miss target) */}
+      <Card id="approval-queue">
+        <CardHeader className="border-b">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CardTitle>Hospital Admission Queue</CardTitle>
+              <Badge variant={pendingNodes.length > 0 ? 'warning' : 'success'} id="pending-count-badge">
+                {pendingNodes.length > 0 ? `${pendingNodes.length} Pending` : 'All Verified'}
+              </Badge>
             </div>
-          </CardHeader>
+            <Badge variant="outline">ABDM HFR Onboarding</Badge>
+          </div>
+          <CardDescription>
+            Review new Indian hospital join requests before granting access to global gradient synchronization.
+          </CardDescription>
+        </CardHeader>
 
-          <CardContent className="space-y-3" id="approval-list-container">
-            {pendingNodes.map((node) => (
+        <CardContent className="space-y-3" id="approval-list-container">
+          {pendingNodes.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed bg-muted/15 px-4 py-3 text-xs text-muted-foreground">
+              <span>No pending hospital admission requests. All {fleet.length} active HFR centers are verified.</span>
+              <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">Zero Trust Active</span>
+            </div>
+          ) : (
+            pendingNodes.map((node) => (
               <div
                 key={node.id}
                 id={`pending-node-${node.id}`}
@@ -661,35 +749,36 @@ export default function AdminPage() {
                   </Button>
                 </div>
               </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
+            ))
+          )}
+        </CardContent>
+      </Card>
 
       {/* Hyperparameters */}
       <Card id="hyperparameters">
           <CardHeader className="border-b">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <CardTitle>Federation Hyperparameters</CardTitle>
-                <Badge variant="outline">Runtime Config</Badge>
+                <CardTitle>Federation Settings &amp; Presets</CardTitle>
+                <Badge variant="outline">Plain-English Controls</Badge>
               </div>
               <Badge variant="success">Round {liveRound} Active</Badge>
             </div>
             <CardDescription>
-              Configure aggregation strategy, optimization parameters, and differential privacy bounds.
+              Start with a recommended preset or fine-tune how hospitals collaborate, then click Save &amp; Broadcast.
             </CardDescription>
             <div className="flex flex-wrap gap-1.5 pt-2">
               {[
-                { label: 'Strict DP (ε=4)', strategy: 'FedAvg', lr: 0.01, epochs: 2, batchSize: 24, epsilonBudget: 4.0, l2Clip: 1.0 },
-                { label: 'ABDM Balanced (ε=8)', strategy: 'FedProx', lr: 0.015, epochs: 2, batchSize: 24, epsilonBudget: 8.0, l2Clip: 1.5 },
-                { label: 'Fast Sync (ε=12)', strategy: 'Scaffold', lr: 0.03, epochs: 3, batchSize: 32, epsilonBudget: 12.0, l2Clip: 2.0 },
+                { label: 'Strict Privacy (ε=4)', hint: 'Safest DP audit limit', strategy: 'FedAvg', lr: 0.01, epochs: 2, batchSize: 24, epsilonBudget: 4.0, l2Clip: 1.0 },
+                { label: 'Balanced · Recommended (ε=8)', hint: 'Best accuracy & privacy balance', strategy: 'FedProx', lr: 0.015, epochs: 2, batchSize: 24, epsilonBudget: 8.0, l2Clip: 1.5 },
+                { label: 'Fast Accuracy (ε=12)', hint: 'Faster convergence across rounds', strategy: 'Scaffold', lr: 0.03, epochs: 3, batchSize: 32, epsilonBudget: 12.0, l2Clip: 2.0 },
               ].map((preset) => (
                 <Button
                   key={preset.label}
                   type="button"
-                  variant="outline"
+                  variant={Math.abs(epsilonBudget - preset.epsilonBudget) < 0.05 ? 'default' : 'outline'}
                   size="xs"
+                  title={preset.hint}
                   onClick={() => applyGovernancePreset(preset)}
                 >
                   {preset.label}
@@ -702,7 +791,7 @@ export default function AdminPage() {
             <form id="hyperparam-form" className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={handleSaveHyperparams}>
               <div className="space-y-1.5 sm:col-span-2">
                 <label className="block text-xs font-medium" htmlFor="param-strategy">
-                  Aggregation Algorithm
+                  Aggregation Method
                 </label>
                 <select
                   id="param-strategy"
@@ -710,89 +799,107 @@ export default function AdminPage() {
                   value={strategy}
                   onChange={(e) => setStrategy(e.target.value)}
                 >
-                  <option value="FedAvg">FedAvg (Federated Averaging)</option>
-                  <option value="FedProx">FedProx (Proximal Regularization - Non-IID)</option>
-                  <option value="Scaffold">SCAFFOLD (Variance Reduction)</option>
+                  <option value="FedAvg">FedAvg (Standard Weighted Averaging)</option>
+                  <option value="FedProx">FedProx (Recommended when hospitals differ in size)</option>
+                  <option value="Scaffold">SCAFFOLD (Drift-Correction for Uneven Cohorts)</option>
                 </select>
+                <p className="text-[11px] text-muted-foreground">
+                  Controls how updates from AIIMS, Apollo, Narayana, and Medanta merge after every round.
+                </p>
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium" htmlFor="param-lr">
-                  Server Learning Rate
+                  Step Speed (Learning Rate)
                 </label>
                 <Input
                   type="number"
                   id="param-lr"
-                  className="font-mono text-xs"
+                  className="font-mono text-xs tabular-nums"
                   value={lr}
                   step="0.001"
                   min="0.0001"
                   max="0.1"
                   onChange={(e) => setLr(parseFloat(e.target.value) || 0.01)}
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  Safe range 0.005–0.03. Lower values train steadily; higher values move faster.
+                </p>
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium" htmlFor="param-epochs">
-                  Local Client Epochs
+                  Local Hospital Passes (Epochs)
                 </label>
                 <Input
                   type="number"
                   id="param-epochs"
-                  className="font-mono text-xs"
+                  className="font-mono text-xs tabular-nums"
                   value={epochs}
                   min="1"
                   max="10"
                   onChange={(e) => setEpochs(parseInt(e.target.value, 10) || 1)}
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  Times each hospital reviews its local records per round (recommended: 2–3).
+                </p>
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium" htmlFor="param-batch">
-                  Batch Size
+                  Patients per Update (Batch Size)
                 </label>
                 <Input
                   type="number"
                   id="param-batch"
-                  className="font-mono text-xs"
+                  className="font-mono text-xs tabular-nums"
                   value={batchSize}
                   min="8"
                   max="128"
                   step="8"
                   onChange={(e) => setBatchSize(parseInt(e.target.value, 10) || 32)}
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  Local batch size inside hospital memory (recommended: 16–32).
+                </p>
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium" htmlFor="param-epsilon">
-                  Target Epsilon Budget (ε)
+                  Max Privacy Budget (ε Ceiling)
                 </label>
                 <Input
                   type="number"
                   id="param-epsilon"
-                  className="font-mono text-xs"
+                  className="font-mono text-xs tabular-nums"
                   value={epsilonBudget}
                   step="0.1"
                   min="1.0"
                   max="20.0"
                   onChange={(e) => setEpsilonBudget(parseFloat(e.target.value) || 8.0)}
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  DPDP Act 2023 limit; training automatically halts if cumulative ε reaches this cap.
+                </p>
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
                 <label className="block text-xs font-medium" htmlFor="param-clip">
-                  Gradient L2 Clip (C)
+                  Update Cap (Gradient L2 Clip)
                 </label>
                 <Input
                   type="number"
                   id="param-clip"
-                  className="font-mono text-xs"
+                  className="font-mono text-xs tabular-nums"
                   value={l2Clip}
                   step="0.1"
                   min="0.1"
                   max="5.0"
                   onChange={(e) => setL2Clip(parseFloat(e.target.value) || 1.0)}
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  Caps any single hospital update so individual patient records cannot influence global weights too strongly.
+                </p>
               </div>
 
               <div className="flex justify-end pt-2 sm:col-span-2">

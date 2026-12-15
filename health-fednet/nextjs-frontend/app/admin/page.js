@@ -818,7 +818,7 @@ export default function AdminPage() {
                   <option value="Scaffold">SCAFFOLD (Drift-Correction for Uneven Cohorts)</option>
                 </select>
                 <p className="text-[11px] text-muted-foreground">
-                  Controls how updates from AIIMS, Apollo, Narayana, and Medanta merge after every round.
+                  Defines how encrypted weight updates from participating hospital centers are merged into the global model after each round.
                 </p>
               </div>
 

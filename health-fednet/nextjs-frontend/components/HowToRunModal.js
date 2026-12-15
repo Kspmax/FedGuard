@@ -31,8 +31,8 @@ const DEFAULT_STEPS = [
     badge: 'Run Step 2 · Hospitals',
     title: 'Monitor Hospital Node Fleet',
     description:
-      'All 4 Indian cardiac centers train locally on-premise without sending patient data. Click any hospital row to inspect metrics or quarantine compromised weights.',
-    highlights: ['AIIMS Delhi', 'Apollo Chennai', 'Narayana BLR', 'Medanta Gurugram'],
+      'Participating hospital gateways train locally on-premise without sending patient data. Click any hospital row to inspect metrics or quarantine compromised weights.',
+    highlights: ['On-Premise Gateways', 'Zero Raw Egress', 'Byzantine Quarantine'],
   },
   {
     id: 'privacy',

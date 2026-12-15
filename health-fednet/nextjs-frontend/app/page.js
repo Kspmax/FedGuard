@@ -49,8 +49,8 @@ const HOME_TOUR_STEPS = [
     badge: 'Step 1 · Overview',
     title: 'Zero-Egress Federated Training',
     description:
-      'FedGuard boots pre-trained at Round 5 across 4 Indian cardiac hospitals. Follow the interactive Monitor walkthrough to run new rounds, pause, stop, or reset training.',
-    highlights: ['Pre-trained Round 5', '4 ABDM HFR Hospitals', 'DPDP Act 2023'],
+      'FedGuard trains a shared Coronary Artery Disease model across connected hospital gateways without moving patient records. Use the Monitor tour to run, pause, stop, or reset training rounds.',
+    highlights: ['On-Premise Training', 'Differential Privacy', 'DPDP Act 2023'],
     action: {
       label: 'Launch Interactive Monitor Tour',
       href: '/dashboard?tour=1',
@@ -62,7 +62,7 @@ const HOME_TOUR_STEPS = [
     badge: 'After the Run · Telemetry',
     title: 'Live Consortium Metrics & Next Steps',
     description:
-      'After any training round completes, evaluate held-out accuracy, ROC-AUC, and North/South parity here, then move to Monitor to screen patients or Analytics to tune thresholds.',
+      'Evaluate live held-out accuracy, ROC-AUC discrimination, and regional fairness parity across connected clinical gateways, then screen patients in Monitor or tune thresholds in Analytics.',
     highlights: ['CAD Screener', 'ROC Threshold Tuning', 'JSON / .pt Export'],
     postRun: true,
     action: {
@@ -177,7 +177,7 @@ export default function FedGuardHomePage() {
             <div className="space-y-5 lg:col-span-7">
               <div className="inline-flex items-center gap-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                4 Indian Cardiac Centers · DPDP Act 2023 Compliant
+                Federated Clinical AI Network · DPDP Act 2023 Compliant
               </div>
 
               <h1 id="hero-heading" className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-[2.6rem] lg:leading-[1.15]">
@@ -185,7 +185,7 @@ export default function FedGuardHomePage() {
               </h1>
 
               <p className="max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                AIIMS New Delhi, Apollo Chennai, Narayana Bengaluru, and Medanta Gurugram collaborate on Coronary Artery Disease screening across 920 records while clinical data stays strictly on-premise.
+                Independent hospital gateways collaboratively train a shared Coronary Artery Disease screening model by exchanging encrypted, privacy-bounded weight updates—keeping EHR records strictly on-premise.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -304,7 +304,7 @@ export default function FedGuardHomePage() {
                 Live Consortium Network
               </h2>
               <p className="text-xs text-muted-foreground">
-                Real-time evaluation across 185 held-out test patients from all 4 participating centers.
+                Real-time evaluation across held-out validation cohorts from {flState.nodes.length} connected clinical gateways.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -341,13 +341,13 @@ export default function FedGuardHomePage() {
             <StatTile
               label="Regional Parity"
               value={Number(flState.parityRatio).toFixed(2)}
-              delta="North & South India equity"
+              delta="Cross-regional equity ratio"
               deltaTone="up"
             />
             <StatTile
               label="Cohort Records"
               value={flState.totalRecords}
-              delta="4 ABDM HFR hospitals"
+              delta={`${flState.nodes.length} connected hospital nodes`}
               deltaTone="flat"
             />
           </div>

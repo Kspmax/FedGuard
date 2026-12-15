@@ -334,7 +334,7 @@ export default function LoginPage() {
                     id="signup-institution"
                     value={signUpInstitution}
                     onChange={(e) => setSignUpInstitution(e.target.value)}
-                    placeholder="AIIMS New Delhi"
+                    placeholder="Hospital or Clinical Center"
                   />
                 </div>
 

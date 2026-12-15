@@ -498,8 +498,8 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
         badge: 'Step 2 · Hospital Fleet',
         title: 'Monitor & Guard Hospital Nodes',
         description:
-          'AIIMS Delhi, Apollo Chennai, Narayana Bengaluru, and Medanta Gurugram compute local updates on-premise. Click any row to inspect round metrics or quarantine a noisy node.',
-        highlights: ['4 Indian HFR Centers', 'Local SGD Only', 'Byzantine Quarantine'],
+          'Connected hospital gateways compute local gradient updates strictly inside their own infrastructure. Click any row to inspect round metrics or quarantine an anomalous node.',
+        highlights: ['On-Premise Gateways', 'Local SGD Only', 'Byzantine Quarantine'],
       },
       {
         id: 'dash-accuracy',

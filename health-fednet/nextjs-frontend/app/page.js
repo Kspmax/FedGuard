@@ -18,6 +18,7 @@ import { buttonVariants } from '@/components/ui/Button';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { StatTile } from '@/components/ui/StatTile';
 import { FedGuardLogo } from '@/components/ui/FedGuardLogo';
+import { MetricAreaChart } from '@/components/charts/ClinicalCharts';
 
 const PROTOCOL_STEPS = [
   {
@@ -120,13 +121,10 @@ export default function FedGuardHomePage() {
   });
 
   const hist = flState.accuracyHistory;
-  const sparkPoints = hist
-    .map((v, i) => {
-      const x = hist.length === 1 ? 140 : 12 + (i / (hist.length - 1)) * 256;
-      const y = 76 - ((Math.max(30, Math.min(100, v)) - 30) / 70) * 60;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(' ');
+  const sparkData = hist.map((v, i) => ({
+    round: `R${i}`,
+    value: Number(v),
+  }));
 
   return (
     <div className="relative z-10 min-h-screen overflow-x-hidden text-foreground">
@@ -224,21 +222,23 @@ export default function FedGuardHomePage() {
               </div>
 
               {/* Compact Live Convergence Sparkline */}
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex justify-between text-[11px] text-muted-foreground">
                   <span>Accuracy progression</span>
                   <span className="font-mono">R0 → R{flState.round}</span>
                 </div>
-                <svg viewBox="0 0 280 86" className="h-16 w-full rounded-md bg-muted/30" preserveAspectRatio="none">
-                  <polyline
-                    points={sparkPoints}
-                    fill="none"
-                    stroke="#10b981"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+                <div className="h-24 w-full rounded-lg border bg-muted/20 px-1 py-1">
+                  <MetricAreaChart
+                    data={sparkData}
+                    dataKey="value"
+                    label="Accuracy"
+                    unit="%"
+                    strokeColor="#38bdf8"
+                    gradientEndColor="#10b981"
+                    gradientId="home-spark-grad"
+                    compact
                   />
-                </svg>
+                </div>
               </div>
 
               {/* Interactive 4-Step Plain-English Protocol */}

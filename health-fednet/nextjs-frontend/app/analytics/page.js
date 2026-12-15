@@ -28,6 +28,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button, buttonVariants } from '@/components/ui/Button';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
+import { ConvergenceMultiChart, RocCurveChart } from '@/components/charts/ClinicalCharts';
 
 const THRESHOLD_PRESETS = [
   { label: 'Screening (0.35)', value: 0.35 },
@@ -140,66 +141,28 @@ export default function AnalyticsPage() {
   const precision = tp / Math.max(1, tp + fp);
   const f1Live = precision + tpr > 0 ? (2 * precision * tpr) / (precision + tpr) : 0;
   const optimalThresh = Number(analytics.optimalThreshold ?? 0.5);
-  const dotCx = 30 + fpr * 240;
-  const dotCy = 180 - tpr * 160;
-
-  const W = 560;
-  const H = 220;
-  const PAD = { t: 20, r: 20, b: 30, l: 44 };
-  const plotW = W - PAD.l - PAD.r;
-  const plotH = H - PAD.t - PAD.b;
   const roundsList = (analytics.accuracyHistory || [0]).map((_, i) => `R${i}`);
   const nPoints = Math.max(1, roundsList.length);
-
-  const toSvgCoords = (val, idx) => ({
-    x: PAD.l + (nPoints === 1 ? plotW / 2 : (idx / (nPoints - 1)) * plotW),
-    y: PAD.t + plotH - (Math.max(0, Math.min(100, val)) / 100) * plotH,
-  });
-
-  const makePolyline = (arr) =>
-    (arr || [])
-      .map((v, i) => {
-        const { x, y } = toSvgCoords(v, i);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(' ');
-
   const globalSeries = analytics.accuracyHistory || [0];
   const aiimsSeries = analytics.isolatedBaselines?.['aiims-delhi'] || [];
   const apolloSeries = analytics.isolatedBaselines?.['apollo-chennai'] || [];
   const narayanaSeries = analytics.isolatedBaselines?.['narayana-blr'] || [];
   const medantaSeries = analytics.isolatedBaselines?.['medanta-gurugram'] || [];
 
-  const globalPoints = makePolyline(globalSeries);
-  const aiimsPoints = makePolyline(aiimsSeries);
-  const apolloPoints = makePolyline(apolloSeries);
-  const narayanaPoints = makePolyline(narayanaSeries);
-  const medantaPoints = makePolyline(medantaSeries);
+  const convergenceChartData = useMemo(
+    () =>
+      roundsList.map((rLabel, idx) => ({
+        round: rLabel,
+        global: globalSeries[idx] ?? 0,
+        aiims: aiimsSeries[idx],
+        apollo: apolloSeries[idx],
+        narayana: narayanaSeries[idx],
+        medanta: medantaSeries[idx],
+      })),
+    [roundsList, globalSeries, aiimsSeries, apolloSeries, narayanaSeries, medantaSeries]
+  );
 
   const inspectIdx = hoveredRound !== null ? Math.min(nPoints - 1, Math.max(0, hoveredRound)) : nPoints - 1;
-  const inspectX = toSvgCoords(0, inspectIdx).x;
-
-  const handleConvergencePointer = (clientX, currentTarget) => {
-    if (nPoints <= 1) {
-      setHoveredRound(0);
-      return;
-    }
-    const rect = currentTarget.getBoundingClientRect();
-    const relX = ((clientX - rect.left) / Math.max(1, rect.width)) * W;
-    const clamped = Math.max(0, Math.min(1, (relX - PAD.l) / plotW));
-    setHoveredRound(Math.round(clamped * (nPoints - 1)));
-  };
-
-  const rocPathD = useMemo(() => {
-    const pts = analytics.rocCurve && analytics.rocCurve.length >= 2 ? analytics.rocCurve : [[0, 0], [1, 1]];
-    return pts
-      .map(([xVal, yVal], idx) => {
-        const px = 30 + xVal * 240;
-        const py = 180 - yVal * 160;
-        return `${idx === 0 ? 'M' : 'L'} ${px.toFixed(1)} ${py.toFixed(1)}`;
-      })
-      .join(' ');
-  }, [analytics.rocCurve]);
 
   const filteredHospitals = useMemo(() => {
     const list = analytics.hospitalDistributions || [];
@@ -474,64 +437,17 @@ export default function AnalyticsPage() {
               </div>
             </div>
 
-            <div className="h-56 w-full select-none">
-              <svg
-                id="convergence-svg"
-                viewBox="0 0 560 220"
-                width="100%"
-                height="100%"
-                preserveAspectRatio="none"
-                className="cursor-crosshair"
-                onMouseMove={(e) => handleConvergencePointer(e.clientX, e.currentTarget)}
-                onTouchMove={(e) => e.touches[0] && handleConvergencePointer(e.touches[0].clientX, e.currentTarget)}
-                onMouseLeave={() => setHoveredRound(null)}
-              >
-                {[0, 25, 50, 75, 100].map((tick) => {
-                  const y = PAD.t + plotH - (tick / 100) * plotH;
-                  return (
-                    <g key={tick}>
-                      <line x1={PAD.l} y1={y} x2={W - PAD.r} y2={y} stroke="currentColor" strokeOpacity="0.1" />
-                      <text x={PAD.l - 8} y={y + 4} fontSize="10" fill="currentColor" opacity="0.55" textAnchor="end" fontFamily="var(--font-mono)">
-                        {tick}%
-                      </text>
-                    </g>
-                  );
-                })}
-                {roundsList.map((r, i) => (
-                  <text key={r} x={PAD.l + (nPoints === 1 ? plotW / 2 : (i / (nPoints - 1)) * plotW)} y={H - 10} fontSize="10" fill="currentColor" opacity="0.55" textAnchor="middle" fontFamily="var(--font-mono)">
-                    {r}
-                  </text>
-                ))}
-                <line x1={inspectX} y1={PAD.t} x2={inspectX} y2={H - PAD.b} stroke="currentColor" strokeOpacity="0.3" strokeDasharray="3,3" />
-                {(selectedBaseline === 'all' || selectedBaseline === 'medanta-gurugram') && medantaPoints && (
-                  <polyline points={medantaPoints} fill="none" stroke="#8b5cf6" strokeWidth="2" strokeDasharray="3,3" />
-                )}
-                {(selectedBaseline === 'all' || selectedBaseline === 'narayana-blr') && narayanaPoints && (
-                  <polyline points={narayanaPoints} fill="none" stroke="#f59e0b" strokeWidth="2" strokeDasharray="3,3" />
-                )}
-                {(selectedBaseline === 'all' || selectedBaseline === 'apollo-chennai') && apolloPoints && (
-                  <polyline points={apolloPoints} fill="none" stroke="#0ea5e9" strokeWidth="2" strokeDasharray="3,3" />
-                )}
-                {(selectedBaseline === 'all' || selectedBaseline === 'aiims-delhi') && aiimsPoints && (
-                  <polyline points={aiimsPoints} fill="none" stroke="#ef4444" strokeWidth="2" strokeDasharray="4,4" />
-                )}
-                {globalPoints && (
-                  <polyline points={globalPoints} fill="none" stroke="#10b981" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-                )}
-                <circle
-                  cx={inspectX}
-                  cy={toSvgCoords(globalSeries[inspectIdx] ?? 0, inspectIdx).y}
-                  r="5"
-                  fill="#10b981"
-                  stroke="#ffffff"
-                  strokeWidth="2"
-                />
-              </svg>
+            <div id="convergence-svg" className="h-[275px] w-full select-none">
+              <ConvergenceMultiChart
+                data={convergenceChartData}
+                selectedBaseline={selectedBaseline}
+                onHoverRound={setHoveredRound}
+              />
             </div>
           </CardContent>
         </Card>
 
-        <Card id="roc-auc">
+        <Card id="roc-auc" className="flex flex-col">
           <CardHeader className="border-b">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle>Interactive ROC-AUC Scrubber</CardTitle>
@@ -543,22 +459,13 @@ export default function AnalyticsPage() {
                 : `Slide threshold or pick a clinical preset across ${analytics.testRecords} unseen patients.`}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="h-44 w-full">
-              <svg id="roc-svg" viewBox="0 0 300 200" width="100%" height="100%" preserveAspectRatio="none">
-                {[20, 60, 100, 140, 180].map((y) => (
-                  <line key={y} x1="30" y1={y} x2="270" y2={y} stroke="currentColor" strokeOpacity="0.1" />
-                ))}
-                <line x1="30" y1="20" x2="30" y2="180" stroke="currentColor" strokeOpacity="0.2" />
-                <line x1="30" y1="180" x2="270" y2="20" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.5" strokeDasharray="4,4" />
-                <path d={rocPathD} fill="none" stroke="#10b981" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                <line x1={dotCx.toFixed(1)} y1="180" x2={dotCx.toFixed(1)} y2={dotCy.toFixed(1)} stroke="#10b981" strokeOpacity="0.35" strokeDasharray="3,3" />
-                <line x1="30" y1={dotCy.toFixed(1)} x2={dotCx.toFixed(1)} y2={dotCy.toFixed(1)} stroke="#10b981" strokeOpacity="0.35" strokeDasharray="3,3" />
-                <circle id="roc-operating-dot" cx={dotCx.toFixed(1)} cy={dotCy.toFixed(1)} r="6.5" fill="#ffffff" stroke="#10b981" strokeWidth="2.5" />
-                <text x="30" y="195" fontSize="9" fill="currentColor" opacity="0.55" fontFamily="var(--font-mono)">0.0 (FPR)</text>
-                <text x="250" y="195" fontSize="9" fill="currentColor" opacity="0.55" fontFamily="var(--font-mono)">1.0</text>
-                <text x="8" y="25" fontSize="9" fill="currentColor" opacity="0.55" fontFamily="var(--font-mono)">1.0</text>
-              </svg>
+          <CardContent className="flex flex-1 flex-col justify-between space-y-4">
+            <div id="roc-svg" className="min-h-[220px] flex-1 w-full">
+              <RocCurveChart
+                rocCurve={analytics.rocCurve}
+                operatingFpr={fpr}
+                operatingTpr={tpr}
+              />
             </div>
 
             <div className="space-y-3 rounded-lg border bg-muted/20 p-3.5">

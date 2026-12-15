@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
 /**
- * Animated horizontal segmented button bar with spring-gliding active pill (Framer Motion layoutId).
+ * Animated horizontal segmented button bar with spring-gliding clinical blue gradient active pill.
  */
 export function SegmentedTabs({
   items = [],
@@ -50,7 +50,7 @@ export function SegmentedTabs({
               'relative inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors duration-200 cursor-pointer select-none',
               sizeClasses,
               active
-                ? 'text-primary-foreground'
+                ? 'text-white dark:text-[#041021] font-semibold'
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
@@ -62,7 +62,7 @@ export function SegmentedTabs({
                     ? { duration: 0.01 }
                     : { type: 'spring', stiffness: 460, damping: 34, mass: 0.78 }
                 }
-                className="absolute inset-0 rounded-md bg-primary shadow-sm ring-1 ring-sky-400/35"
+                className="absolute inset-0 rounded-md bg-gradient-to-r from-[#0a234a] via-[#0d3b75] to-[#0284c7] dark:from-[#0284c7] dark:via-[#0ea5e9] dark:to-[#38bdf8] shadow-[0_2px_10px_rgba(14,165,233,0.32)] ring-1 ring-sky-400/45"
                 aria-hidden="true"
               />
             )}

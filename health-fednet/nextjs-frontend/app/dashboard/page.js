@@ -50,6 +50,7 @@ import { Button, buttonVariants } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Progress } from '@/components/ui/Progress';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
+import { MetricAreaChart } from '@/components/charts/ClinicalCharts';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import { Modal } from '@/components/ui/Modal';
 
@@ -388,32 +389,22 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
     setTimeout(() => setCopySuccess(false), 2500);
   };
 
-  const chartW = 480;
-  const chartH = 180;
-  const accData = accuracyHistory.length ? accuracyHistory.slice(-11) : [0];
-  const xStepAcc = chartW / Math.max(1, accData.length - 1);
-  const accPoints = accData.map((v, i) => [
-    accData.length === 1 ? 250 : 10 + i * xStepAcc,
-    10 + chartH - (Math.max(0, Math.min(100, v)) / 100) * chartH,
-  ]);
-  const accPolyline = accPoints.map(([x, y]) => `${x},${y}`).join(' ');
-  const accAreaPath =
-    accPoints.length > 1
-      ? `M${accPoints[0][0]},200 ${accPoints.map(([x, y]) => `L${x},${y}`).join(' ')} L${accPoints[accPoints.length - 1][0]},200 Z`
-      : '';
+  const accData = accuracyHistory.length ? accuracyHistory.slice(-15) : [0];
+  const accStartRound = Math.max(0, round - (accData.length - 1));
+  const accChartData = accData.map((val, i) => ({
+    round: `R${accStartRound + i}`,
+    accuracy: Number(val),
+  }));
+  const peakAcc = Math.max(...accData);
+  const accGainSinceR0 = accuracyHistory.length > 1 ? +(accData[accData.length - 1] - accuracyHistory[0]).toFixed(1) : 0;
 
-  const lossData = lossHistory.length ? lossHistory.slice(-11) : [0];
-  const maxLossScale = Math.max(0.8, ...lossData);
-  const xStepLoss = chartW / Math.max(1, lossData.length - 1);
-  const lossPoints = lossData.map((v, i) => [
-    lossData.length === 1 ? 250 : 10 + i * xStepLoss,
-    10 + chartH - (v / maxLossScale) * chartH,
-  ]);
-  const lossPolyline = lossPoints.map(([x, y]) => `${x},${y}`).join(' ');
-  const lossAreaPath =
-    lossPoints.length > 1
-      ? `M${lossPoints[0][0]},200 ${lossPoints.map(([x, y]) => `L${x},${y}`).join(' ')} L${lossPoints[lossPoints.length - 1][0]},200 Z`
-      : '';
+  const lossData = lossHistory.length ? lossHistory.slice(-15) : [0];
+  const lossStartRound = Math.max(0, round - (lossData.length - 1));
+  const lossChartData = lossData.map((val, i) => ({
+    round: `R${lossStartRound + i}`,
+    loss: Number(val),
+  }));
+  const minLoss = Math.min(...lossData);
 
   const circumference = 2 * Math.PI * 45;
   const gaugeFraction = Math.min(1, epsilon / Math.max(1, maxEpsilon));
@@ -736,68 +727,52 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
       {/* Main Grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3" id="dash-main-grid">
         {/* Accuracy Chart */}
-        <Card id="accuracy-card" className="lg:col-span-2">
+        <Card id="accuracy-card" className="lg:col-span-2 flex flex-col">
           <CardHeader className="border-b">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>Global Model Accuracy</CardTitle>
-              <Badge variant="success" className="font-mono">
+              <div className="space-y-0.5">
+                <CardTitle>Global Model Accuracy</CardTitle>
+                <CardDescription className="text-xs">
+                  Round-by-round federated convergence across held-out patient cohorts
+                </CardDescription>
+              </div>
+              <Badge variant="success" className="font-mono tabular-nums">
                 R{activeAccRound}: {accData[activeAccIdx]}%
               </Badge>
             </div>
           </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="h-48 w-full select-none">
-              <svg
-                className="h-full w-full cursor-crosshair"
-                viewBox="0 0 500 200"
-                preserveAspectRatio="none"
-                onMouseMove={(e) => {
-                  if (accData.length <= 1) return setHoveredAccIdx(0);
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const rel = Math.max(0, Math.min(1, (e.clientX - rect.left - 10) / Math.max(1, rect.width - 20)));
-                  setHoveredAccIdx(Math.round(rel * (accData.length - 1)));
-                }}
-                onMouseLeave={() => setHoveredAccIdx(null)}
-              >
-                <defs>
-                  <linearGradient id="bw-acc-area" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#10b981" stopOpacity="0.22" />
-                    <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                {[0, 50, 100, 150, 200].map((y) => (
-                  <line key={y} x1="0" y1={y} x2="500" y2={y} stroke="currentColor" strokeOpacity="0.08" />
-                ))}
-                {accPoints[activeAccIdx] && (
-                  <line
-                    x1={accPoints[activeAccIdx][0]}
-                    y1="10"
-                    x2={accPoints[activeAccIdx][0]}
-                    y2="190"
-                    stroke="currentColor"
-                    strokeOpacity="0.25"
-                    strokeDasharray="3,3"
-                  />
-                )}
-                <path d={accAreaPath} fill="url(#bw-acc-area)" />
-                <polyline points={accPolyline} fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                {accPoints.map(([x, y], i) => (
-                  <circle
-                    key={i}
-                    cx={x}
-                    cy={y}
-                    r={i === activeAccIdx ? 5.5 : 3.5}
-                    fill={i === activeAccIdx ? '#10b981' : '#ffffff'}
-                    stroke={i === activeAccIdx ? '#ffffff' : '#10b981'}
-                    strokeWidth="2"
-                  />
-                ))}
-              </svg>
+          <CardContent className="flex flex-1 flex-col justify-between gap-4">
+            <div className="min-h-[290px] w-full flex-1 select-none">
+              <MetricAreaChart
+                data={accChartData}
+                dataKey="accuracy"
+                label="Held-Out Accuracy"
+                unit="%"
+                strokeColor="#10b981"
+                gradientEndColor="#38bdf8"
+                gradientId="dash-acc-grad"
+                onActiveIndexChange={setHoveredAccIdx}
+              />
             </div>
-            <div className="flex justify-between font-mono text-[10px] text-muted-foreground" aria-hidden="true">
-              {accData.map((_, i) => (
-                <span key={i}>R{round - (accData.length - 1) + i}</span>
-              ))}
+            <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/25 px-3.5 py-2.5 text-xs sm:grid-cols-4">
+              <div>
+                <div className="text-[11px] text-muted-foreground">Latest</div>
+                <div className="font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{curAcc}%</div>
+              </div>
+              <div>
+                <div className="text-[11px] text-muted-foreground">Peak</div>
+                <div className="font-mono font-semibold tabular-nums">{peakAcc}%</div>
+              </div>
+              <div>
+                <div className="text-[11px] text-muted-foreground">Gain vs R0</div>
+                <div className="font-mono font-semibold tabular-nums text-sky-600 dark:text-sky-400">
+                  {accGainSinceR0 >= 0 ? `+${accGainSinceR0}%` : `${accGainSinceR0}%`}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-muted-foreground">Test Cohort</div>
+                <div className="font-mono font-semibold tabular-nums">{totalTestRecords} pts</div>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -1191,68 +1166,31 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
         </Card>
 
         {/* Loss Chart */}
-        <Card id="loss-card">
+        <Card id="loss-card" className="flex flex-col">
           <CardHeader className="border-b">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle>Training Loss</CardTitle>
-              <Badge variant="info" className="font-mono">
+              <Badge variant="info" className="font-mono tabular-nums">
                 R{activeLossRound}: {lossData[activeLossIdx]}
               </Badge>
             </div>
           </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="h-44 w-full select-none">
-              <svg
-                className="h-full w-full cursor-crosshair"
-                viewBox="0 0 500 200"
-                preserveAspectRatio="none"
-                onMouseMove={(e) => {
-                  if (lossData.length <= 1) return setHoveredLossIdx(0);
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const rel = Math.max(0, Math.min(1, (e.clientX - rect.left - 10) / Math.max(1, rect.width - 20)));
-                  setHoveredLossIdx(Math.round(rel * (lossData.length - 1)));
-                }}
-                onMouseLeave={() => setHoveredLossIdx(null)}
-              >
-                <defs>
-                  <linearGradient id="bw-loss-area" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.22" />
-                    <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                {[0, 50, 100, 150, 200].map((y) => (
-                  <line key={y} x1="0" y1={y} x2="500" y2={y} stroke="currentColor" strokeOpacity="0.08" />
-                ))}
-                {lossPoints[activeLossIdx] && (
-                  <line
-                    x1={lossPoints[activeLossIdx][0]}
-                    y1="10"
-                    x2={lossPoints[activeLossIdx][0]}
-                    y2="190"
-                    stroke="currentColor"
-                    strokeOpacity="0.25"
-                    strokeDasharray="3,3"
-                  />
-                )}
-                <path d={lossAreaPath} fill="url(#bw-loss-area)" />
-                <polyline points={lossPolyline} fill="none" stroke="#0ea5e9" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                {lossPoints.map(([x, y], i) => (
-                  <circle
-                    key={i}
-                    cx={x}
-                    cy={y}
-                    r={i === activeLossIdx ? 5 : 3}
-                    fill={i === activeLossIdx ? '#0ea5e9' : '#ffffff'}
-                    stroke={i === activeLossIdx ? '#ffffff' : '#0ea5e9'}
-                    strokeWidth="2"
-                  />
-                ))}
-              </svg>
+          <CardContent className="flex flex-1 flex-col justify-between gap-3">
+            <div className="min-h-[210px] w-full flex-1 select-none">
+              <MetricAreaChart
+                data={lossChartData}
+                dataKey="loss"
+                label="Cross-Entropy Loss"
+                unit=""
+                strokeColor="#38bdf8"
+                gradientEndColor="#0284c7"
+                gradientId="dash-loss-grad"
+                onActiveIndexChange={setHoveredLossIdx}
+              />
             </div>
-            <div className="flex justify-between font-mono text-[10px] text-muted-foreground" aria-hidden="true">
-              {lossData.map((_, i) => (
-                <span key={i}>R{round - (lossData.length - 1) + i}</span>
-              ))}
+            <div className="flex items-center justify-between rounded-lg border bg-muted/25 px-3 py-2 text-xs">
+              <span className="text-muted-foreground">Lowest Observed Loss</span>
+              <span className="font-mono font-semibold tabular-nums text-sky-600 dark:text-sky-400">{minLoss}</span>
             </div>
           </CardContent>
         </Card>

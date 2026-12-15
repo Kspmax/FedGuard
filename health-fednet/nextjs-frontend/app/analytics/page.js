@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { FHIR_PATHOLOGY_CATALOG, UCI_CARDIAC_FEATURES } from '../../lib/fhir';
 import { SUPABASE_PROJECT_REF } from '../../lib/supabase';
+import { useLiveSync } from '@/lib/useLiveSync';
+import { LiveSyncBadge } from '@/components/LiveSyncBadge';
 import { AppShell } from '@/components/ui/AppShell';
 import { HowToRunButton } from '@/components/HowToRunModal';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
@@ -49,6 +51,7 @@ export default function AnalyticsPage() {
   const [hoveredRound, setHoveredRound] = useState(null);
   const [hoveredCell, setHoveredCell] = useState(null);
   const [showWhyMetrics, setShowWhyMetrics] = useState(false);
+  const [autoSync, setAutoSync] = useState(true);
 
   const [analytics, setAnalytics] = useState({
     round: 0,
@@ -61,6 +64,7 @@ export default function AnalyticsPage() {
     f1: 0,
     sensitivity: 0,
     specificity: 0,
+    optimalThreshold: 0.5,
     accuracyHistory: [0],
     lossHistory: [0],
     isolatedBaselines: {},
@@ -86,18 +90,18 @@ export default function AnalyticsPage() {
   }, []);
 
   const loadAnalytics = useCallback(async (t) => {
-    try {
-      const res = await fetch(`/api/fl/analytics?threshold=${t.toFixed(2)}`, { cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        setAnalytics(data);
-      }
-    } catch {}
+    const res = await fetch(`/api/fl/analytics?threshold=${t.toFixed(2)}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`Analytics sync failed (${res.status})`);
+    const data = await res.json();
+    setAnalytics(data);
   }, []);
 
-  useEffect(() => {
-    loadAnalytics(threshold);
-  }, [threshold, loadAnalytics]);
+  const fetchCurrentAnalytics = useCallback(() => loadAnalytics(threshold), [loadAnalytics, threshold]);
+
+  const liveSync = useLiveSync(fetchCurrentAnalytics, {
+    intervalMs: autoSync ? 5000 : 0,
+    enabled: true,
+  });
 
   const isOrg = user.role === 'organization' || user.role === 'admin' || user.canAccessParameters === true;
 
@@ -131,7 +135,10 @@ export default function AnalyticsPage() {
   ];
   const fpr = fp / Math.max(1, tn + fp);
   const tpr = tp / Math.max(1, tp + fn);
+  const specificityPct = (tn / Math.max(1, tn + fp)) * 100;
   const precision = tp / Math.max(1, tp + fp);
+  const f1Live = precision + tpr > 0 ? (2 * precision * tpr) / (precision + tpr) : 0;
+  const optimalThresh = Number(analytics.optimalThreshold ?? 0.5);
   const dotCx = 30 + fpr * 240;
   const dotCy = 180 - tpr * 160;
 
@@ -210,7 +217,7 @@ export default function AnalyticsPage() {
 
   const handleExport = () => {
     const report = {
-      project: 'HealthFedNet India — ICMR / ABDM HFR Cardiac Federated Validation',
+      project: 'FedGuard — ABDM HFR Cardiac Federated Validation',
       dataset: analytics.dataset,
       supabaseProjectRef: SUPABASE_PROJECT_REF,
       generatedAt: new Date().toISOString(),
@@ -223,6 +230,7 @@ export default function AnalyticsPage() {
       fairness: analytics.fairness,
       thresholdOperatingPoint: threshold.toFixed(2),
       operatingSensitivityPct: (tpr * 100).toFixed(1),
+      operatingSpecificityPct: specificityPct.toFixed(1),
       operatingFalsePositiveRatePct: (fpr * 100).toFixed(1),
       accuracyHistory: analytics.accuracyHistory,
       isolatedBaselines: analytics.isolatedBaselines,
@@ -232,7 +240,7 @@ export default function AnalyticsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `HealthFedNet_India_Validation_R${analytics.round}.json`;
+    a.download = `FedGuard_Validation_R${analytics.round}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -357,12 +365,31 @@ export default function AnalyticsPage() {
 
   return (
     <AppShell
-      pageTitle="Cardiac Clinical Analytics & Validation"
+      pageTitle="FedGuard — Clinical Analytics & Validation"
       navSections={navSections}
       user={user}
       onLogout={handleLogout}
       topbarActions={topbarActions}
     >
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/20 px-3.5 py-2 text-xs">
+        <LiveSyncBadge
+          isSyncing={liveSync.isSyncing}
+          lastSyncedAt={liveSync.lastSyncedAt}
+          latencyMs={liveSync.latencyMs}
+          syncError={liveSync.syncError}
+          autoEnabled={autoSync}
+          onSyncNow={liveSync.syncNow}
+          onToggleAuto={() => setAutoSync((v) => !v)}
+        />
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
+          <span>Round {analytics.round}</span>
+          <span>·</span>
+          <span>AUROC {analytics.auroc.toFixed(3)}</span>
+          <span>·</span>
+          <span>Threshold {threshold.toFixed(2)}</span>
+        </div>
+      </div>
+
       {/* KPI Row */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Clinical Metrics Overview">
         <StatTile
@@ -552,6 +579,14 @@ export default function AnalyticsPage() {
                       {p.label}
                     </Button>
                   ))}
+                  <Button
+                    variant={Math.abs(threshold - optimalThresh) < 0.01 ? 'default' : 'secondary'}
+                    size="xs"
+                    onClick={() => setThreshold(optimalThresh)}
+                    title="Maximize Youden's J (Sensitivity + Specificity - 1)"
+                  >
+                    Optimal J ({optimalThresh.toFixed(2)})
+                  </Button>
                 </div>
               </div>
               <input
@@ -564,9 +599,11 @@ export default function AnalyticsPage() {
                 value={threshold}
                 onChange={(e) => setThreshold(parseFloat(e.target.value))}
               />
-              <div className="flex flex-wrap gap-2 text-[11px]">
-                <Badge variant="success">Sensitivity: <span id="roc-tpr-val">{(tpr * 100).toFixed(1)}%</span></Badge>
-                <Badge variant="info">Precision: {(precision * 100).toFixed(1)}%</Badge>
+              <div className="flex flex-wrap gap-2 text-[11px] font-mono tabular-nums">
+                <Badge variant="success">Sens: <span id="roc-tpr-val">{(tpr * 100).toFixed(1)}%</span></Badge>
+                <Badge variant="outline">Spec: {specificityPct.toFixed(1)}%</Badge>
+                <Badge variant="info">PPV: {(precision * 100).toFixed(1)}%</Badge>
+                <Badge variant="outline">F1: {f1Live.toFixed(3)}</Badge>
                 <Badge variant="warning">FPR: <span id="roc-fpr-val">{(fpr * 100).toFixed(1)}%</span></Badge>
               </div>
             </div>

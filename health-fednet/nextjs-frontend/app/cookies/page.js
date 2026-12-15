@@ -8,9 +8,9 @@ import { buttonVariants } from '@/components/ui/Button';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
 
 export const metadata = {
-  title: 'Cookie Policy — HealthFedNet',
+  title: 'Cookie & Privacy Policy — FedGuard',
   description:
-    'HealthFedNet cookie and privacy policy: how we use essential session cookies and anonymous analytics in our federated learning portal.',
+    'FedGuard cookie and privacy policy: how we use essential session cookies in our privacy-preserving federated learning portal.',
 };
 
 function Section({ id, title, children }) {
@@ -27,7 +27,7 @@ function Section({ id, title, children }) {
 }
 
 export default function CookiePolicyPage() {
-  const lastUpdated = '12 October 2026';
+  const lastUpdated = '15 December 2026';
 
   const toc = [
     { id: 'overview', label: '1. Overview' },
@@ -47,7 +47,7 @@ export default function CookiePolicyPage() {
                 <path d="M16 6v20M6 16h20" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
               </svg>
             </div>
-            <span className="text-sm font-bold tracking-tight">HealthFedNet</span>
+            <span className="text-sm font-bold tracking-tight">FedGuard</span>
           </Link>
           <div className="flex items-center gap-2">
             <ThemeToggle />
@@ -88,14 +88,14 @@ export default function CookiePolicyPage() {
                 Last updated: <strong className="text-foreground">{lastUpdated}</strong> · Effective immediately
               </p>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                This Cookie Policy explains how <strong className="text-foreground">HealthFedNet</strong> uses essential cookies and local storage on our federated learning consortium portal.
+                This Cookie Policy explains how <strong className="text-foreground">FedGuard</strong> uses essential cookies and browser storage on our federated learning portal.
               </p>
             </CardContent>
           </Card>
 
           <Section id="overview" title="1. Overview">
             <p>
-              HealthFedNet is a <strong className="text-foreground">privacy-preserving federated learning platform</strong> designed for India&apos;s healthcare sector. We do not use advertising cookies, cross-site tracking cookies, or sell any personal data.
+              FedGuard is a <strong className="text-foreground">privacy-preserving federated learning platform</strong> engineered for India&apos;s healthcare consortiums. We do not use advertising cookies, cross-site tracking cookies, or sell any personal data.
             </p>
             <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-700 dark:text-emerald-300">
               Raw patient data and medical records are <strong>never transmitted</strong> through the portal. Clinical data never leaves hospital infrastructure.

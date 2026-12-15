@@ -1,12 +1,15 @@
 'use client';
 
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Activity,
+  AlertCircle,
   Building2,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Database,
   Download,
   FileText,
@@ -15,6 +18,7 @@ import {
   Network,
   Pause,
   Play,
+  Radio,
   Shield,
   SkipForward,
   Square,
@@ -34,7 +38,9 @@ import {
   SUPABASE_PROJECT_REF,
   SUPABASE_URL,
 } from '../../lib/supabase';
-import { SAMPLE_CARDIAC_PATIENTS } from '../../lib/fhir';
+import { SAMPLE_CARDIAC_PATIENTS, UCI_CARDIAC_FEATURES } from '../../lib/fhir';
+import { useLiveSync } from '@/lib/useLiveSync';
+import { LiveSyncBadge } from '@/components/LiveSyncBadge';
 import { AppShell } from '@/components/ui/AppShell';
 import { HowToRunButton } from '@/components/HowToRunModal';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
@@ -83,6 +89,11 @@ export default function DashboardPage() {
   const [hoveredLossIdx, setHoveredLossIdx] = useState(null);
   const [logFilter, setLogFilter] = useState('all');
   const [controlTab, setControlTab] = useState('controls');
+  const [autoSync, setAutoSync] = useState(true);
+  const [autoTrain, setAutoTrain] = useState(false);
+  const [isStepping, setIsStepping] = useState(false);
+  const [showAllBiomarkers, setShowAllBiomarkers] = useState(false);
+  const [actionError, setActionError] = useState(null);
 
   const [supabaseStatus, setSupabaseStatus] = useState({ ok: true, tablesReady: false, latency: null, checking: true });
   const [backendStatus, setBackendStatus] = useState({ online: false });
@@ -102,7 +113,7 @@ export default function DashboardPage() {
     } catch {}
   }, []);
 
-  const syncFromFlState = (st) => {
+  const syncFromFlState = useCallback((st) => {
     if (!st) return;
     if (st.round !== undefined) setRound(st.round);
     if (st.isPaused !== undefined) setIsPaused(st.isPaused);
@@ -126,7 +137,18 @@ export default function DashboardPage() {
         }))
       );
     }
-  };
+  }, []);
+
+  const fetchDashboardTelemetry = useCallback(async () => {
+    const st = await callBackendApi('/state');
+    if (!st) throw new Error('Unable to reach federated engine');
+    syncFromFlState(st);
+  }, [syncFromFlState]);
+
+  const liveSync = useLiveSync(fetchDashboardTelemetry, {
+    intervalMs: autoSync ? 4000 : 0,
+    enabled: true,
+  });
 
   useEffect(() => {
     let mounted = true;
@@ -136,15 +158,13 @@ export default function DashboardPage() {
     checkBackendHealth().then((res) => {
       if (mounted) setBackendStatus(res);
     });
-    callBackendApi('/state').then((st) => {
-      if (mounted && st) syncFromFlState(st);
-    });
     return () => {
       mounted = false;
     };
   }, []);
 
   const handleLogout = async () => {
+    setAutoTrain(false);
     try {
       await fetch('/api/auth/session', { method: 'DELETE' });
       localStorage.removeItem('healthfednet_user');
@@ -170,55 +190,92 @@ export default function DashboardPage() {
     }
   }, [logs]);
 
+  const sendTrainingCommand = useCallback(
+    async (action, extraBody = {}) => {
+      if (isStepping) return null;
+      setIsStepping(true);
+      setActionError(null);
+      try {
+        const res = await fetch('/api/fl/training', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, ...extraBody }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setAutoTrain(false);
+          setActionError(
+            res.status === 401 || res.status === 403
+              ? 'Organization session required for training mutations. Sign in as Organization.'
+              : data?.error || `Training action failed (${res.status}).`
+          );
+          return null;
+        }
+        syncFromFlState(data);
+        if ((action === 'next-round' || action === 'run-batch') && data?.round !== undefined) {
+          const lastAcc = data.accuracyHistory?.[data.accuracyHistory.length - 1] ?? 0;
+          const lastLoss = data.lossHistory?.[data.lossHistory.length - 1] ?? 0;
+          recordFederationRound({
+            round: data.round,
+            acc: lastAcc,
+            loss: lastLoss,
+            epsilon: data.epsilon,
+            strategy: data.config?.strategy || runtimeConfig.strategy,
+            nodesCount: (data.nodes || []).length,
+          });
+        }
+        return data;
+      } catch (err) {
+        setAutoTrain(false);
+        setActionError(err?.message || 'Network error calling federated engine.');
+        return null;
+      } finally {
+        setIsStepping(false);
+      }
+    },
+    [isStepping, syncFromFlState, runtimeConfig.strategy]
+  );
+
+  // Continuous live federated streaming loop for real-time operation
+  useEffect(() => {
+    if (!autoTrain) return;
+    if (isStopped || isPaused || round >= totalRounds || epsilon >= maxEpsilon) {
+      setAutoTrain(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      sendTrainingCommand('next-round');
+    }, 2400);
+    return () => window.clearTimeout(timer);
+  }, [autoTrain, isStopped, isPaused, round, totalRounds, epsilon, maxEpsilon, sendTrainingCommand]);
+
   const togglePause = async () => {
     if (isPaused) {
-      const st = await callBackendApi('/training/resume', 'POST');
-      if (st) syncFromFlState(st);
-      setIsPaused(false);
+      await sendTrainingCommand('resume');
     } else {
-      const st = await callBackendApi('/training/pause', 'POST');
-      if (st) syncFromFlState(st);
-      setIsPaused(true);
+      setAutoTrain(false);
+      await sendTrainingCommand('pause');
     }
   };
 
   const handleNextRound = async () => {
     if (isStopped) return;
-    const liveState = await callBackendApi('/training/next-round', 'POST');
-    if (liveState?.round !== undefined) {
-      syncFromFlState(liveState);
-      const lastAcc = liveState.accuracyHistory?.[liveState.accuracyHistory.length - 1] ?? 0;
-      const lastLoss = liveState.lossHistory?.[liveState.lossHistory.length - 1] ?? 0;
-      recordFederationRound({
-        round: liveState.round,
-        acc: lastAcc,
-        loss: lastLoss,
-        epsilon: liveState.epsilon,
-        strategy: liveState.config?.strategy || runtimeConfig.strategy,
-        nodesCount: (liveState.nodes || []).length,
-      });
-    }
+    await sendTrainingCommand('next-round');
   };
 
   const handleRunBatch = async (count = 5) => {
-    const res = await fetch('/api/fl/training', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'run-batch', count }),
-    });
-    if (res.ok) {
-      const st = await res.json();
-      syncFromFlState(st);
-    }
+    await sendTrainingCommand('run-batch', { count });
   };
 
   const handleResetTraining = async () => {
-    const st = await callBackendApi('/training/reset', 'POST');
-    if (st) syncFromFlState(st);
+    setAutoTrain(false);
+    await sendTrainingCommand('reset');
   };
 
   const handlePredictCardiac = async () => {
     setIsPredicting(true);
+    setActionError(null);
     try {
       const res = await callBackendApi('/predict', 'POST', { features: cardiacFeatures });
       if (res?.cadProbabilityPct !== undefined) setScreenerResult(res);
@@ -228,15 +285,13 @@ export default function DashboardPage() {
   };
 
   const handleStop = async () => {
-    const st = await callBackendApi('/training/stop', 'POST');
-    if (st) syncFromFlState(st);
-    setIsStopped(true);
-    setIsPaused(false);
+    setAutoTrain(false);
+    await sendTrainingCommand('stop');
   };
 
   const handleExport = () => {
     const report = {
-      project: 'HealthFedNet India — Live Consortium Telemetry',
+      project: 'FedGuard — Live Consortium Telemetry',
       governance: 'ICMR & National Health Authority (ABDM)',
       compliance: 'DPDP Act 2023 & Ayushman Bharat Digital Mission',
       timestamp: new Date().toISOString(),
@@ -249,16 +304,16 @@ export default function DashboardPage() {
     };
     const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-    const a = Object.assign(document.createElement('a'), { href: url, download: `healthfednet-report-round${round}.json` });
+    const a = Object.assign(document.createElement('a'), { href: url, download: `fedguard-report-round${round}.json` });
     a.click();
     URL.revokeObjectURL(url);
-    addLog('OK', `Report exported: healthfednet-report-round${round}.json`);
+    addLog('OK', `Report exported: fedguard-report-round${round}.json`);
   };
 
   const handleDownloadModel = async () => {
     const liveCkpt = await callBackendApi('/checkpoint');
     const checkpoint = liveCkpt || {
-      consortium: 'HealthFedNet India · ICMR Cardiac Consortium',
+      consortium: 'FedGuard · ABDM HFR Cardiac Consortium',
       model_type: 'CardiacNet-India-HFR-Federated',
       aggregation_round: round,
       consensus_accuracy: curAcc,
@@ -268,10 +323,10 @@ export default function DashboardPage() {
     };
     const blob = new Blob([JSON.stringify(checkpoint, null, 2)], { type: 'application/octet-stream' });
     const url = URL.createObjectURL(blob);
-    const a = Object.assign(document.createElement('a'), { href: url, download: `healthfednet_round_${round}_checkpoint.pt` });
+    const a = Object.assign(document.createElement('a'), { href: url, download: `fedguard_round_${round}_checkpoint.pt` });
     a.click();
     URL.revokeObjectURL(url);
-    addLog('OK', `Model checkpoint downloaded: healthfednet_round_${round}_checkpoint.pt`);
+    addLog('OK', `Model checkpoint downloaded: fedguard_round_${round}_checkpoint.pt`);
   };
 
   const handleToggleNodeQuarantine = async (nodeId) => {
@@ -542,15 +597,24 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
 
   return (
     <AppShell
-      pageTitle="HealthFedNet India — Live Consortium Monitor"
+      pageTitle="FedGuard — Live Consortium Monitor"
       navSections={navSections}
       user={user}
       onLogout={handleLogout}
       topbarActions={topbarActions}
     >
-      {/* Compact Status Strip */}
+      {/* Real-Time Status & Sync Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/20 px-3.5 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-2">
+          <LiveSyncBadge
+            isSyncing={liveSync.isSyncing}
+            lastSyncedAt={liveSync.lastSyncedAt}
+            latencyMs={liveSync.latencyMs}
+            syncError={liveSync.syncError}
+            autoEnabled={autoSync}
+            onSyncNow={liveSync.syncNow}
+            onToggleAuto={() => setAutoSync((v) => !v)}
+          />
           <Badge variant={supabaseStatus.ok && supabaseStatus.tablesReady ? 'success' : 'warning'}>
             <span
               className={`h-1.5 w-1.5 rounded-full ${
@@ -570,12 +634,18 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
               ? `${backendStatus.engine === 'python-fastapi-uci-fl' ? 'FastAPI' : 'FL Engine'} · R${round}`
               : 'Connecting…'}
           </Badge>
-          <span className="text-muted-foreground">
+          <span className="font-mono text-muted-foreground tabular-nums">
             {runtimeConfig.strategy} · LR {runtimeConfig.lr}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
+          {autoTrain && (
+            <Badge variant="info">
+              <Radio className="mr-1 h-3 w-3 animate-pulse" />
+              Streaming R{round} → R{totalRounds}
+            </Badge>
+          )}
           {isOrg ? (
             <>
               <Button variant="outline" size="xs" onClick={() => setShowSqlModal(true)}>
@@ -594,6 +664,32 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
           )}
         </div>
       </div>
+
+      {actionError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-700 dark:text-red-300"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            {actionError}
+          </span>
+          <div className="flex items-center gap-2">
+            {!isOrg && (
+              <Link href="/login?role=organization" className={buttonVariants({ variant: 'outline', size: 'xs' })}>
+                Sign In as Org
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="rounded px-1.5 py-0.5 font-semibold hover:bg-red-500/15 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* KPI Row */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Key performance indicators">
@@ -770,25 +866,41 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
 
             {isOrg && controlTab === 'controls' ? (
               <div className="space-y-2">
+                <Button
+                  variant={autoTrain ? 'danger' : 'default'}
+                  size="sm"
+                  className="w-full"
+                  disabled={isStopped || isPaused || round >= totalRounds || epsilon >= maxEpsilon}
+                  onClick={() => setAutoTrain((v) => !v)}
+                >
+                  <Radio className={`h-3.5 w-3.5 ${autoTrain ? 'animate-pulse' : ''}`} />
+                  {autoTrain
+                    ? `Stop Live Auto-Run (R${round}/${totalRounds})`
+                    : epsilon >= maxEpsilon
+                    ? 'Privacy Budget Exhausted'
+                    : round >= totalRounds
+                    ? 'Target Round Reached'
+                    : 'Auto-Run Live Rounds (2.4s/round)'}
+                </Button>
                 <div className="grid grid-cols-3 gap-2">
-                  <Button variant="default" size="sm" onClick={handleNextRound}>
+                  <Button variant="outline" size="sm" onClick={handleNextRound} disabled={isStepping || isStopped || autoTrain}>
                     <SkipForward className="h-3.5 w-3.5" />
                     +1 Round
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => handleRunBatch(5)}>
+                  <Button variant="outline" size="sm" onClick={() => handleRunBatch(5)} disabled={isStepping || isStopped || autoTrain}>
                     <Play className="h-3.5 w-3.5" />
                     +5 Rounds
                   </Button>
-                  <Button variant="secondary" size="sm" onClick={togglePause}>
+                  <Button variant="secondary" size="sm" onClick={togglePause} disabled={isStepping || isStopped}>
                     {isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
                     {isPaused ? 'Resume' : 'Pause'}
                   </Button>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <Button variant="outline" size="xs" onClick={handleResetTraining}>
+                  <Button variant="outline" size="xs" onClick={handleResetTraining} disabled={isStepping}>
                     Reset to Round 0
                   </Button>
-                  <Button variant="danger" size="xs" onClick={handleStop}>
+                  <Button variant="danger" size="xs" onClick={handleStop} disabled={isStepping || isStopped}>
                     <Square className="h-3 w-3" />
                     Stop
                   </Button>
@@ -796,47 +908,76 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
               </div>
             ) : (
               <div className="space-y-2.5 rounded-lg border bg-muted/20 p-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold">Live Cardiac CAD Screener</span>
-                  <Badge variant="success">Real Cohort Inference</Badge>
+                  <Badge variant="success">Round {round} Weights</Badge>
                 </div>
-                <div className="flex gap-1.5">
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    onClick={() => {
-                      setCardiacFeatures([...SAMPLE_CARDIAC_PATIENTS.lowRisk.values]);
-                      setScreenerResult(null);
-                    }}
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex gap-1.5">
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      onClick={() => {
+                        setCardiacFeatures([...SAMPLE_CARDIAC_PATIENTS.lowRisk.values]);
+                        setScreenerResult(null);
+                      }}
+                    >
+                      Normal (#5)
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      onClick={() => {
+                        setCardiacFeatures([...SAMPLE_CARDIAC_PATIENTS.elevatedRisk.values]);
+                        setScreenerResult(null);
+                      }}
+                    >
+                      CAD (#3)
+                    </Button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllBiomarkers((v) => !v)}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
                   >
-                    Normal Row (#5)
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    onClick={() => {
-                      setCardiacFeatures([...SAMPLE_CARDIAC_PATIENTS.elevatedRisk.values]);
-                      setScreenerResult(null);
-                    }}
-                  >
-                    CAD Row (#3)
-                  </Button>
+                    {showAllBiomarkers ? (
+                      <>
+                        Primary 6 <ChevronUp className="h-3 w-3" />
+                      </>
+                    ) : (
+                      <>
+                        All 13 Biomarkers <ChevronDown className="h-3 w-3" />
+                      </>
+                    )}
+                  </button>
                 </div>
                 <div className="grid grid-cols-3 gap-1.5 text-[10px]">
-                  {[
-                    { idx: 0, label: 'Age' },
-                    { idx: 3, label: 'BP' },
-                    { idx: 4, label: 'Chol' },
-                    { idx: 7, label: 'MaxHR' },
-                    { idx: 9, label: 'Oldpk' },
-                    { idx: 11, label: 'Vessels' },
-                  ].map((f) => (
-                    <label key={f.idx} className="space-y-0.5">
-                      <span className="text-muted-foreground">{f.label}</span>
+                  {(showAllBiomarkers
+                    ? UCI_CARDIAC_FEATURES.map((f, idx) => ({
+                        idx,
+                        label: f.label.replace(/\s*\(.*?\)/, ''),
+                        min: f.min,
+                        max: f.max,
+                        step: f.step,
+                        loinc: f.loinc,
+                      }))
+                    : [
+                        { idx: 0, label: 'Age', min: 20, max: 90, step: 1 },
+                        { idx: 3, label: 'BP mmHg', min: 80, max: 220, step: 1 },
+                        { idx: 4, label: 'Chol mg/dL', min: 0, max: 600, step: 1 },
+                        { idx: 7, label: 'MaxHR bpm', min: 60, max: 210, step: 1 },
+                        { idx: 9, label: 'Oldpeak', min: 0, max: 6.5, step: 0.1 },
+                        { idx: 11, label: 'Vessels 0-3', min: 0, max: 3, step: 1 },
+                      ]
+                  ).map((f) => (
+                    <label key={f.idx} className="space-y-0.5" title={f.loinc ? `LOINC ${f.loinc} (${f.min}–${f.max})` : undefined}>
+                      <span className="block truncate text-muted-foreground">{f.label}</span>
                       <Input
                         type="number"
-                        step="0.1"
-                        className="h-7 px-1.5 font-mono text-[11px]"
+                        min={f.min}
+                        max={f.max}
+                        step={f.step ?? 0.1}
+                        className="h-7 px-1.5 font-mono text-[11px] tabular-nums"
                         value={cardiacFeatures[f.idx]}
                         onChange={(e) => {
                           const next = [...cardiacFeatures];
@@ -850,20 +991,43 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
                 <Button variant="default" size="sm" className="w-full" onClick={handlePredictCardiac} disabled={isPredicting}>
                   {isPredicting ? 'Evaluating Model...' : `Run CAD Prediction (R${round})`}
                 </Button>
-                {screenerResult && (
-                  <div className="space-y-1.5 rounded border bg-background px-2.5 py-2 text-xs">
-                    <div className="flex items-center justify-between font-semibold">
-                      <span>{screenerResult.prediction}</span>
-                      <span className={`font-mono ${screenerResult.cadProbabilityPct >= 50 ? 'text-amber-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                        {screenerResult.cadProbabilityPct}% CAD
-                      </span>
+                {screenerResult && (() => {
+                  const prob = Number(screenerResult.cadProbabilityPct || 0);
+                  const tier =
+                    prob >= 70
+                      ? {
+                          label: 'High Risk — Recommend Cardiology / ECG',
+                          badge: 'danger',
+                          textClass: 'text-red-500',
+                          barClass: 'bg-red-500',
+                        }
+                      : prob >= 35
+                      ? {
+                          label: 'Borderline — Monitor / Stress Screen',
+                          badge: 'warning',
+                          textClass: 'text-amber-500',
+                          barClass: 'bg-amber-500',
+                        }
+                      : {
+                          label: 'Low CAD Risk',
+                          badge: 'success',
+                          textClass: 'text-emerald-600 dark:text-emerald-400',
+                          barClass: 'bg-emerald-500',
+                        };
+                  return (
+                    <div className="space-y-1.5 rounded border bg-background px-2.5 py-2 text-xs">
+                      <div className="flex items-center justify-between gap-2 font-semibold">
+                        <span className="truncate">{screenerResult.prediction}</span>
+                        <span className={`font-mono tabular-nums ${tier.textClass}`}>{prob}% CAD</span>
+                      </div>
+                      <Progress value={prob} indicatorClassName={tier.barClass} />
+                      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                        <span>{tier.label}</span>
+                        <span className="font-mono">R{round}</span>
+                      </div>
                     </div>
-                    <Progress
-                      value={screenerResult.cadProbabilityPct}
-                      indicatorClassName={screenerResult.cadProbabilityPct >= 50 ? 'bg-amber-500' : 'bg-emerald-500'}
-                    />
-                  </div>
-                )}
+                  );
+                })()}
                 {!isOrg && (
                   <p className="text-[11px] text-muted-foreground">
                     Training Start/Pause/Stop controls require{' '}

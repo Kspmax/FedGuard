@@ -246,6 +246,27 @@ export default function LoginPage() {
             {authMode === 'signin' ? (
               <form onSubmit={handleSignIn} className="space-y-4" noValidate>
                 <div className="space-y-1.5">
+                  <span className="block text-[11px] font-medium text-muted-foreground">Account Role</span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {Object.entries(PRECONFIGURED_USERS).map(([key, u]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        id={`role-${key}`}
+                        onClick={() => handleRoleSelect(key)}
+                        className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                          selectedRole === key
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'bg-muted/20 text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                        }`}
+                      >
+                        {u.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
                   <label className="block text-xs font-medium" htmlFor="login-email">
                     Email
                   </label>
@@ -286,25 +307,8 @@ export default function LoginPage() {
                 </div>
 
                 <Button type="submit" id="login-submit" variant="default" size="md" className="w-full" disabled={isLoading}>
-                  {isLoading ? 'Signing in…' : 'Sign In'}
+                  {isLoading ? 'Signing in…' : `Sign In as ${PRECONFIGURED_USERS[selectedRole]?.label || 'User'}`}
                 </Button>
-
-                <div className="flex items-center justify-center gap-2 pt-1 text-[11px] text-muted-foreground">
-                  <span>Quick fill:</span>
-                  {Object.entries(PRECONFIGURED_USERS).map(([key, u]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      id={`role-${key}`}
-                      onClick={() => handleRoleSelect(key)}
-                      className={`underline-offset-2 hover:text-foreground hover:underline cursor-pointer ${
-                        selectedRole === key ? 'font-semibold text-foreground underline' : ''
-                      }`}
-                    >
-                      {u.label}
-                    </button>
-                  ))}
-                </div>
               </form>
             ) : (
               <form onSubmit={handleSignUp} className="space-y-3.5" noValidate>

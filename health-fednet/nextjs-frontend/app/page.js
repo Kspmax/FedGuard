@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
   Activity,
@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import { HowToRunButton } from '@/components/HowToRunModal';
+import { LiveSyncBadge } from '@/components/LiveSyncBadge';
+import { useLiveSync } from '@/lib/useLiveSync';
 import { buttonVariants } from '@/components/ui/Button';
 import { StatTile } from '@/components/ui/StatTile';
 
@@ -88,6 +90,7 @@ const FALLBACK_HOSPITALS = [
 
 export default function FedGuardHomePage() {
   const [activeStep, setActiveStep] = useState(0);
+  const [autoSync, setAutoSync] = useState(true);
   const [flState, setFlState] = useState({
     round: 5,
     totalRounds: 25,
@@ -95,29 +98,35 @@ export default function FedGuardHomePage() {
     accuracy: 80.0,
     auroc: 0.855,
     parityRatio: 0.893,
+    isPaused: false,
+    isStopped: false,
     accuracyHistory: [47.6, 81.1, 79.5, 80.5, 81.1, 80.0],
     nodes: FALLBACK_HOSPITALS,
   });
 
-  useEffect(() => {
-    fetch('/api/fl/state', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((st) => {
-        if (!st) return;
-        const accArr = st.accuracyHistory || [];
-        setFlState({
-          round: st.round ?? 5,
-          totalRounds: st.totalRounds ?? 25,
-          totalRecords: st.totalRecords ?? 920,
-          accuracy: accArr.length ? accArr[accArr.length - 1] : 80.0,
-          auroc: st.auroc ?? 0.855,
-          parityRatio: st.fairness?.accuracyParityRatio ?? 0.893,
-          accuracyHistory: accArr.length ? accArr : [47.6, 80.0],
-          nodes: st.nodes?.length ? st.nodes : FALLBACK_HOSPITALS,
-        });
-      })
-      .catch(() => {});
+  const fetchHomeTelemetry = useCallback(async () => {
+    const r = await fetch('/api/fl/state', { cache: 'no-store' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const st = await r.json();
+    const accArr = st.accuracyHistory || [];
+    setFlState({
+      round: st.round ?? 5,
+      totalRounds: st.totalRounds ?? 25,
+      totalRecords: st.totalRecords ?? 920,
+      accuracy: accArr.length ? accArr[accArr.length - 1] : 80.0,
+      auroc: st.auroc ?? 0.855,
+      parityRatio: st.fairness?.accuracyParityRatio ?? 0.893,
+      isPaused: Boolean(st.isPaused),
+      isStopped: Boolean(st.isStopped),
+      accuracyHistory: accArr.length ? accArr : [47.6, 80.0],
+      nodes: st.nodes?.length ? st.nodes : FALLBACK_HOSPITALS,
+    });
   }, []);
+
+  const liveSync = useLiveSync(fetchHomeTelemetry, {
+    intervalMs: autoSync ? 5000 : 0,
+    enabled: true,
+  });
 
   const hist = flState.accuracyHistory;
   const sparkPoints = hist
@@ -306,9 +315,20 @@ export default function FedGuardHomePage() {
                 Real-time evaluation across 185 held-out test patients from all 4 participating centers.
               </p>
             </div>
-            <Link href="/analytics" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-              Inspect ROC &amp; Fairness →
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <LiveSyncBadge
+                isSyncing={liveSync.isSyncing}
+                lastSyncedAt={liveSync.lastSyncedAt}
+                latencyMs={liveSync.latencyMs}
+                syncError={liveSync.syncError}
+                autoEnabled={autoSync}
+                onSyncNow={liveSync.syncNow}
+                onToggleAuto={() => setAutoSync((v) => !v)}
+              />
+              <Link href="/analytics" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                Inspect ROC &amp; Fairness →
+              </Link>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -355,11 +375,20 @@ export default function FedGuardHomePage() {
               <tbody className="divide-y">
                 {flState.nodes.map((node) => (
                   <tr key={node.id} className="transition-colors hover:bg-muted/20">
-                    <td className="px-4 py-3 font-semibold text-foreground">{node.name}</td>
+                    <td className="px-4 py-3 font-semibold text-foreground">
+                      <span className="inline-flex items-center gap-2">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            node.state === 'quarantined' ? 'bg-red-500' : 'bg-emerald-500'
+                          }`}
+                        />
+                        {node.name}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground">{node.hfrId}</td>
                     <td className="px-4 py-3 text-muted-foreground">{node.region}</td>
-                    <td className="px-4 py-3 text-right font-mono">{node.samples}</td>
-                    <td className="px-4 py-3 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                    <td className="px-4 py-3 text-right font-mono tabular-nums">{node.samples}</td>
+                    <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
                       {node.acc !== null && node.acc !== undefined ? `${node.acc}%` : '—'}
                     </td>
                   </tr>

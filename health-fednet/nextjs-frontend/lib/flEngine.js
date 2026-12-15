@@ -355,8 +355,10 @@ function evaluateBinaryMetrics(weights, X, y, threshold = 0.5) {
   const posTotal = Math.max(1, tp + fn);
   const negTotal = Math.max(1, tn + fp);
   const rocPoints = [];
+  let bestJ = -1;
+  let optimalThreshold = 0.5;
   for (let i = 20; i >= 0; i--) {
-    const t = i / 20;
+    const t = +(i / 20).toFixed(2);
     let cTp = 0;
     let cFp = 0;
     for (const s of scored) {
@@ -365,7 +367,13 @@ function evaluateBinaryMetrics(weights, X, y, threshold = 0.5) {
         else cFp++;
       }
     }
-    rocPoints.push([+(cFp / negTotal).toFixed(4), +(cTp / posTotal).toFixed(4)]);
+    const fprVal = cFp / negTotal;
+    const tprVal = cTp / posTotal;
+    if (t >= 0.15 && t <= 0.85 && tprVal - fprVal > bestJ) {
+      bestJ = tprVal - fprVal;
+      optimalThreshold = t;
+    }
+    rocPoints.push([+fprVal.toFixed(4), +tprVal.toFixed(4)]);
   }
   rocPoints.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 
@@ -383,6 +391,7 @@ function evaluateBinaryMetrics(weights, X, y, threshold = 0.5) {
     f1: +f1.toFixed(3),
     sensitivity: +(sens * 100).toFixed(1),
     specificity: +(spec * 100).toFixed(1),
+    optimalThreshold,
     confusionMatrix: [
       [tn, fp],
       [fn, tp],

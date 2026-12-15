@@ -165,7 +165,7 @@ export function AppShell({
           className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur-md"
           role="banner"
         >
-          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+          <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-2.5 px-4 py-2 sm:px-6">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"

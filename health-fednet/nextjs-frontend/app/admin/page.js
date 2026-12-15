@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -36,6 +36,9 @@ import {
   SUPABASE_URL,
 } from '../../lib/supabase';
 import { AppShell } from '@/components/ui/AppShell';
+import { HowToRunButton } from '@/components/HowToRunModal';
+import { LiveSyncBadge } from '@/components/LiveSyncBadge';
+import { useLiveSync } from '@/lib/useLiveSync';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { StatTile } from '@/components/ui/StatTile';
 import { Badge } from '@/components/ui/Badge';
@@ -83,6 +86,8 @@ export default function AdminPage() {
   const [supabaseStatus, setSupabaseStatus] = useState({ ok: true, tablesReady: true, latency: null, checking: true });
   const [showSqlModal, setShowSqlModal] = useState(false);
   const [toast, setToast] = useState(null);
+  const [autoSync, setAutoSync] = useState(true);
+  const [isSteppingRound, setIsSteppingRound] = useState(false);
 
   const triggerToast = useCallback((message, type = 'info') => {
     setToast({ message, type });
@@ -133,30 +138,6 @@ export default function AdminPage() {
     checkBackendHealth().then((res) => {
       if (mounted) setBackendStatus(res);
     });
-    callBackendApi('/state').then((st) => {
-      if (!mounted || !st) return;
-      setLiveRound(st.round ?? 0);
-      setLiveEpsilon(st.epsilon ?? 0);
-      setTotalRecords(st.totalRecords ?? 920);
-      if (st.totalTrain !== undefined) setTotalTrainRecords(st.totalTrain);
-      if (st.totalTest !== undefined) setTotalTestRecords(st.totalTest);
-      if (st.accuracyHistory?.length) setLiveAcc(st.accuracyHistory[st.accuracyHistory.length - 1]);
-      if (st.nodes) setFleet(st.nodes);
-      if (st.config) {
-        setStrategy(st.config.strategy || 'FedAvg');
-        setLr(st.config.lr || 0.03);
-        setEpochs(st.config.epochs || 4);
-        setBatchSize(st.config.batchSize || 24);
-        setEpsilonBudget(st.config.epsilonBudget || 8.0);
-        setL2Clip(st.config.l2Clip || 1.5);
-        setCkksEnabled(st.config.ckksEnabled ?? true);
-        setZkProofEnabled(st.config.zkProofEnabled ?? true);
-        setByzantineFilterEnabled(st.config.byzantineFilterEnabled ?? true);
-      }
-    });
-    callBackendApi('/checkpoint').then((c) => {
-      if (mounted && c?.checkpoint_hash) setCkptHash(c.checkpoint_hash.slice(0, 18));
-    });
     fetchPendingNodes().then((pending) => {
       if (mounted && pending) setPendingNodes(pending);
     });
@@ -168,6 +149,35 @@ export default function AdminPage() {
       mounted = false;
     };
   }, []);
+
+  const syncAdminState = useCallback(async () => {
+    const [st, ck] = await Promise.all([callBackendApi('/state'), callBackendApi('/checkpoint')]);
+    if (!st) throw new Error('Unable to sync consortium state');
+    setLiveRound(st.round ?? 0);
+    setLiveEpsilon(st.epsilon ?? 0);
+    setTotalRecords(st.totalRecords ?? 920);
+    if (st.totalTrain !== undefined) setTotalTrainRecords(st.totalTrain);
+    if (st.totalTest !== undefined) setTotalTestRecords(st.totalTest);
+    if (st.accuracyHistory?.length) setLiveAcc(st.accuracyHistory[st.accuracyHistory.length - 1]);
+    if (st.nodes) setFleet(st.nodes);
+    if (st.config) {
+      setStrategy(st.config.strategy || 'FedAvg');
+      setLr(st.config.lr || 0.03);
+      setEpochs(st.config.epochs || 4);
+      setBatchSize(st.config.batchSize || 24);
+      setEpsilonBudget(st.config.epsilonBudget || 8.0);
+      setL2Clip(st.config.l2Clip || 1.5);
+      setCkksEnabled(st.config.ckksEnabled ?? true);
+      setZkProofEnabled(st.config.zkProofEnabled ?? true);
+      setByzantineFilterEnabled(st.config.byzantineFilterEnabled ?? true);
+    }
+    if (ck?.checkpoint_hash) setCkptHash(ck.checkpoint_hash.slice(0, 18));
+  }, []);
+
+  const liveSync = useLiveSync(syncAdminState, {
+    intervalMs: autoSync ? 5000 : 0,
+    enabled: roleAuthorized,
+  });
 
   const handleLogout = async () => {
     try {
@@ -263,6 +273,10 @@ export default function AdminPage() {
 
   const handleSaveHyperparams = async (e) => {
     if (e) e.preventDefault();
+    if (lr < 0.0001 || lr > 0.1 || epochs < 1 || epochs > 10 || batchSize < 8 || batchSize > 128 || epsilonBudget < 1 || epsilonBudget > 20 || l2Clip < 0.1 || l2Clip > 5) {
+      triggerToast('Hyperparameters out of safe federated bounds (check LR, Epochs, Batch, ε, or Clip).', 'info');
+      return;
+    }
     setIsBroadcasting(true);
 
     await saveConsortiumConfig(buildCurrentConfig());
@@ -274,7 +288,17 @@ export default function AdminPage() {
         `Hyperparameters updated & broadcasted! Strategy: ${strategy}, LR: ${lr}, Epochs: ${epochs}, Target ε: ${epsilonBudget}`,
         'success'
       );
-    }, 600);
+    }, 500);
+  };
+
+  const applyGovernancePreset = (preset) => {
+    setStrategy(preset.strategy);
+    setLr(preset.lr);
+    setEpochs(preset.epochs);
+    setBatchSize(preset.batchSize);
+    setEpsilonBudget(preset.epsilonBudget);
+    setL2Clip(preset.l2Clip);
+    triggerToast(`Applied "${preset.label}" preset — click Save & Broadcast to apply live.`, 'info');
   };
 
   const handleSecurityToggle = async (field, checked, label) => {
@@ -288,20 +312,26 @@ export default function AdminPage() {
   };
 
   const handleTriggerFedAvg = async () => {
-    const res = await callBackendApi('/training/next-round', 'POST');
-    if (res?.round !== undefined) {
-      setLiveRound(res.round);
-      setLiveEpsilon(res.epsilon ?? liveEpsilon);
-      if (res.accuracyHistory?.length) setLiveAcc(res.accuracyHistory[res.accuracyHistory.length - 1]);
-      if (res.nodes) setFleet(res.nodes);
-      const ck = await callBackendApi('/checkpoint');
-      if (ck?.checkpoint_hash) setCkptHash(ck.checkpoint_hash.slice(0, 18));
+    if (isSteppingRound) return;
+    setIsSteppingRound(true);
+    try {
+      const res = await callBackendApi('/training/next-round', 'POST');
+      if (res?.round !== undefined) {
+        setLiveRound(res.round);
+        setLiveEpsilon(res.epsilon ?? liveEpsilon);
+        if (res.accuracyHistory?.length) setLiveAcc(res.accuracyHistory[res.accuracyHistory.length - 1]);
+        if (res.nodes) setFleet(res.nodes);
+        const ck = await callBackendApi('/checkpoint');
+        if (ck?.checkpoint_hash) setCkptHash(ck.checkpoint_hash.slice(0, 18));
+      }
+      appendAuditLog('OK', `Organization triggered ${strategy} Round ${res?.round ?? liveRound + 1} on real cardiac cohort.`);
+      triggerToast(
+        `Executed ${strategy} Round ${res?.round ?? liveRound + 1} — Held-out accuracy: ${res?.accuracyHistory?.slice(-1)[0] ?? liveAcc}%`,
+        'success'
+      );
+    } finally {
+      setIsSteppingRound(false);
     }
-    appendAuditLog('OK', `Organization triggered ${strategy} Round ${res?.round ?? liveRound + 1} on real cardiac cohort.`);
-    triggerToast(
-      `Executed ${strategy} Round ${res?.round ?? liveRound + 1} — Held-out accuracy: ${res?.accuracyHistory?.slice(-1)[0] ?? liveAcc}%`,
-      'success'
-    );
   };
 
   const handleToggleConsent = async (artifact) => {
@@ -320,7 +350,7 @@ export default function AdminPage() {
 
   const handleExportAudit = () => {
     const data = {
-      consortium: 'HealthFedNet India · ICMR / ABDM HFR Cardiac Consortium',
+      consortium: 'FedGuard · ABDM HFR Cardiac Consortium',
       dataset: 'Multi-Center Indian Cardiac Consortium (920 Patients across 4 HFR Hospitals)',
       supabaseProjectRef: SUPABASE_PROJECT_REF,
       timestamp: new Date().toISOString(),
@@ -342,7 +372,7 @@ export default function AdminPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `HealthFedNet_India_Consortium_Audit_${Date.now()}.json`;
+    a.download = `FedGuard_Consortium_Audit_${Date.now()}.json`;
     a.click();
     URL.revokeObjectURL(url);
     triggerToast('Cryptographic audit report downloaded (JSON).', 'info');
@@ -400,8 +430,56 @@ export default function AdminPage() {
     },
   ];
 
+  const adminTourSteps = useMemo(
+    () => [
+      {
+        id: 'admin-hyperparams',
+        targetId: 'hyperparameters',
+        badge: 'Admin Step 1 · Policy',
+        title: 'Set Presets & Federated Hyperparameters',
+        description:
+          'Pick a verified preset (DP Strict, ABDM Balanced, Fast Sync) or customize learning rate, strategy, and ε budget, then broadcast to all active cardiac centers.',
+        highlights: ['FedAvg / FedProx / SCAFFOLD', 'DP ε Bounds', 'Live Broadcast'],
+      },
+      {
+        id: 'admin-fleet',
+        targetId: 'fleet-card',
+        badge: 'Admin Step 2 · Hospital Fleet',
+        title: 'Probe Latency & Quarantine Nodes',
+        description:
+          'Ping individual hospital gateways in real time to verify node health, or quarantine/restore suspicious nodes without restarting training.',
+        highlights: ['Live Ping (ms)', 'Byzantine Quarantine'],
+      },
+      {
+        id: 'admin-security',
+        targetId: 'security-policies',
+        badge: 'Admin Step 3 · Cryptographic Stack',
+        title: 'Toggle CKKS Encryption, ZKP & Outlier Gate',
+        description:
+          'Control TenSEAL CKKS ciphertext aggregation, zero-knowledge gradient verification, and cosine similarity outlier filtering.',
+        highlights: ['CKKS 8192-poly', 'ZK Proofs', 'Privacy Runway'],
+      },
+      {
+        id: 'admin-consent',
+        targetId: 'consent-artifacts',
+        badge: 'After Setup · Audit & Launch',
+        title: 'Verify Consent Artifacts & Run Rounds',
+        description:
+          'Revoke or reactivate institutional FHIR R4 cohort consent artifacts at any time, then launch rounds cleanly from Live Monitor.',
+        highlights: ['Zero Patient PII', 'Audit JSON Export'],
+        postRun: true,
+        action: {
+          label: 'Open Live Monitor Tour',
+          href: '/dashboard?tour=1',
+        },
+      },
+    ],
+    []
+  );
+
   const topbarActions = (
     <>
+      <HowToRunButton size="sm" variant="outline" steps={adminTourSteps} />
       <Badge variant="success" id="system-status">
         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
         {fleet.length} Nodes Active
@@ -436,7 +514,7 @@ export default function AdminPage() {
 
   return (
     <AppShell
-      pageTitle="ICMR National Governance Console · India"
+      pageTitle="FedGuard — Consortium Governance Console"
       navSections={navSections}
       user={user}
       onLogout={handleLogout}
@@ -456,9 +534,18 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* Compact Action & Status Bar */}
+      {/* Compact Action & Real-Time Sync Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          <LiveSyncBadge
+            isSyncing={liveSync.isSyncing}
+            lastSyncedAt={liveSync.lastSyncedAt}
+            latencyMs={liveSync.latencyMs}
+            syncError={liveSync.syncError}
+            autoEnabled={autoSync}
+            onSyncNow={liveSync.syncNow}
+            onToggleAuto={() => setAutoSync((v) => !v)}
+          />
           <Badge variant={supabaseStatus.ok && supabaseStatus.tablesReady ? 'success' : 'warning'}>
             <span
               className={`h-1.5 w-1.5 rounded-full ${
@@ -480,9 +567,9 @@ export default function AdminPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button id="btn-force-agg" variant="default" size="sm" onClick={handleTriggerFedAvg}>
+          <Button id="btn-force-agg" variant="default" size="sm" onClick={handleTriggerFedAvg} disabled={isSteppingRound}>
             <Plus className="h-3.5 w-3.5" />
-            Run Round {liveRound + 1} ({strategy})
+            {isSteppingRound ? `Running R${liveRound + 1}…` : `Run Round ${liveRound + 1} (${strategy})`}
           </Button>
           <Link href="/dashboard" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
             <LayoutGrid className="h-3.5 w-3.5" />
@@ -582,7 +669,7 @@ export default function AdminPage() {
       {/* Hyperparameters */}
       <Card id="hyperparameters">
           <CardHeader className="border-b">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CardTitle>Federation Hyperparameters</CardTitle>
                 <Badge variant="outline">Runtime Config</Badge>
@@ -592,6 +679,23 @@ export default function AdminPage() {
             <CardDescription>
               Configure aggregation strategy, optimization parameters, and differential privacy bounds.
             </CardDescription>
+            <div className="flex flex-wrap gap-1.5 pt-2">
+              {[
+                { label: 'Strict DP (ε=4)', strategy: 'FedAvg', lr: 0.01, epochs: 2, batchSize: 24, epsilonBudget: 4.0, l2Clip: 1.0 },
+                { label: 'ABDM Balanced (ε=8)', strategy: 'FedProx', lr: 0.015, epochs: 2, batchSize: 24, epsilonBudget: 8.0, l2Clip: 1.5 },
+                { label: 'Fast Sync (ε=12)', strategy: 'Scaffold', lr: 0.03, epochs: 3, batchSize: 32, epsilonBudget: 12.0, l2Clip: 2.0 },
+              ].map((preset) => (
+                <Button
+                  key={preset.label}
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => applyGovernancePreset(preset)}
+                >
+                  {preset.label}
+                </Button>
+              ))}
+            </div>
           </CardHeader>
 
           <CardContent>
@@ -705,7 +809,7 @@ export default function AdminPage() {
 
       {/* Active Fleet & Security Engine */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+        <Card id="fleet-card" className="xl:col-span-2">
           <CardHeader className="border-b">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">

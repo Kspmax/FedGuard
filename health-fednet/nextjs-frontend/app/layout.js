@@ -2,11 +2,11 @@ import './globals.css';
 import CookieBanner from '../components/CookieBanner';
 
 export const metadata = {
-  title: 'FedGuard — Privacy-Preserving Federated Cardiac AI',
+  title: 'FedGuard — Real-Time Federated Cardiac AI',
   description:
-    'Collaborative Coronary Artery Disease screening across Indian hospital networks with Differential Privacy, CKKS encryption, and DPDP Act 2023 compliance.',
+    'Privacy-preserving real-time Coronary Artery Disease screening and federated clinical telemetry across Indian ABDM HFR cardiac centers with Rényi DP and DPDP Act 2023 compliance.',
   keywords:
-    'federated learning, healthcare AI, differential privacy, homomorphic encryption, ICMR, hospital network',
+    'FedGuard, federated learning, healthcare AI, differential privacy, homomorphic encryption, ICMR, ABDM HFR',
 };
 
 const themeScript = `

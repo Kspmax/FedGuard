@@ -39,8 +39,8 @@ export default function CookiePolicyPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur-md">
+    <div className="relative z-10 min-h-screen text-foreground">
+      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5 text-foreground no-underline">
             <FedGuardLogo />

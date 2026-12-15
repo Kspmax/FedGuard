@@ -27,7 +27,7 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-muted/30">
+    <div className="flex h-full flex-col bg-sidebar">
       <div className="flex h-16 shrink-0 items-center justify-between border-b px-5">
         <Link href={brandHref} className="flex items-center gap-2.5 text-foreground no-underline">
           <FedGuardLogo />
@@ -138,7 +138,7 @@ export function AppShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="relative z-10 flex min-h-screen text-foreground">
       {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 border-r lg:block sticky top-0 h-screen">
         {sidebarContent}
@@ -159,7 +159,7 @@ export function AppShell({
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header
-          className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur-md"
+          className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur-md"
           role="banner"
         >
           <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-2.5 px-4 py-2 sm:px-6">

@@ -178,9 +178,9 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="relative z-10 min-h-screen text-foreground">
       {/* Top Bar */}
-      <header className="border-b bg-background/85 backdrop-blur-md">
+      <header className="border-b bg-background/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5 text-foreground no-underline">
             <FedGuardLogo />

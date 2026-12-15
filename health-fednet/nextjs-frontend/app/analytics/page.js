@@ -372,7 +372,7 @@ export default function AnalyticsPage() {
       onLogout={handleLogout}
       topbarActions={topbarActions}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/20 px-3.5 py-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3.5 py-2 text-xs shadow-xs">
         <LiveSyncBadge
           isSyncing={liveSync.isSyncing}
           lastSyncedAt={liveSync.lastSyncedAt}

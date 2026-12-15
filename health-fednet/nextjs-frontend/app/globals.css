@@ -172,6 +172,7 @@
     border-color: var(--border);
   }
   body {
+    position: relative;
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
@@ -182,6 +183,25 @@
     background-image:
       radial-gradient(ellipse 85% 42% at 50% -10%, rgba(14, 165, 233, 0.14), transparent 70%),
       radial-gradient(ellipse 50% 30% at 85% 15%, rgba(59, 130, 246, 0.07), transparent 70%);
+  }
+  /* Seamless concentric wave texture blended strictly into the page backdrop */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-repeat: repeat;
+    background-size: 132px 79px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='72' viewBox='0 0 120 72' fill='none'%3E%3Cg stroke='%230284c7' stroke-width='1.35' stroke-linecap='round'%3E%3Cpath d='M0 20 C24 20 36 7 60 7 C84 7 96 20 120 20' stroke-opacity='0.95'/%3E%3Cpath d='M0 25 C24 25 36 12 60 12 C84 12 96 25 120 25' stroke-opacity='0.78'/%3E%3Cpath d='M0 30 C24 30 36 17 60 17 C84 17 96 30 120 30' stroke-opacity='0.64'/%3E%3Cpath d='M0 35 C24 35 36 22 60 22 C84 22 96 35 120 35' stroke-opacity='0.52'/%3E%3Cpath d='M0 40 C24 40 36 27 60 27 C84 27 96 40 120 40' stroke-opacity='0.42'/%3E%3Cpath d='M-60 56 C-36 56 -24 43 0 43 C24 43 36 56 60 56 C84 56 96 43 120 43 C144 43 156 56 180 56' stroke-opacity='0.95'/%3E%3Cpath d='M-60 61 C-36 61 -24 48 0 48 C24 48 36 61 60 61 C84 61 96 48 120 48 C144 48 156 61 180 61' stroke-opacity='0.78'/%3E%3Cpath d='M-60 66 C-36 66 -24 53 0 53 C24 53 36 66 60 66 C84 66 96 53 120 53 C144 53 156 66 180 66' stroke-opacity='0.64'/%3E%3Cpath d='M-60 71 C-36 71 -24 58 0 58 C24 58 36 71 60 71 C84 71 96 58 120 58 C144 58 156 71 180 71' stroke-opacity='0.52'/%3E%3Cpath d='M-60 76 C-36 76 -24 63 0 63 C24 63 36 76 60 76 C84 76 96 63 120 63 C144 63 156 76 180 76' stroke-opacity='0.42'/%3E%3Cpath d='M-60 -16 C-36 -16 -24 -29 0 -29 C24 -29 36 -16 60 -16 C84 -16 96 -29 120 -29 C144 -29 156 -16 180 -16' stroke-opacity='0.95'/%3E%3Cpath d='M-60 -11 C-36 -11 -24 -24 0 -24 C24 -24 36 -11 60 -11 C84 -11 96 -24 120 -24 C144 -24 156 -11 180 -11' stroke-opacity='0.78'/%3E%3Cpath d='M-60 -6 C-36 -6 -24 -19 0 -19 C24 -19 36 -6 60 -6 C84 -6 96 -19 120 -19 C144 -19 156 -6 180 -6' stroke-opacity='0.64'/%3E%3Cpath d='M-60 -1 C-36 -1 -24 -14 0 -14 C24 -14 36 -1 60 -1 C84 -1 96 -14 120 -14 C144 -14 156 -1 180 -1' stroke-opacity='0.52'/%3E%3Cpath d='M-60 4 C-36 4 -24 -9 0 -9 C24 -9 36 4 60 4 C84 4 96 -9 120 -9 C144 -9 156 4 180 4' stroke-opacity='0.42'/%3E%3C/g%3E%3C/svg%3E");
+    opacity: 0.14;
+    -webkit-mask-image: radial-gradient(ellipse 92% 88% at 50% 40%, rgba(0, 0, 0, 0.95) 35%, rgba(0, 0, 0, 0.45) 100%);
+    mask-image: radial-gradient(ellipse 92% 88% at 50% 40%, rgba(0, 0, 0, 0.95) 35%, rgba(0, 0, 0, 0.45) 100%);
+  }
+  .dark body::before,
+  [data-theme="dark"] body::before {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='72' viewBox='0 0 120 72' fill='none'%3E%3Cg stroke='%2338bdf8' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M0 20 C24 20 36 7 60 7 C84 7 96 20 120 20' stroke-opacity='0.95'/%3E%3Cpath d='M0 25 C24 25 36 12 60 12 C84 12 96 25 120 25' stroke-opacity='0.78'/%3E%3Cpath d='M0 30 C24 30 36 17 60 17 C84 17 96 30 120 30' stroke-opacity='0.64'/%3E%3Cpath d='M0 35 C24 35 36 22 60 22 C84 22 96 35 120 35' stroke-opacity='0.52'/%3E%3Cpath d='M0 40 C24 40 36 27 60 27 C84 27 96 40 120 40' stroke-opacity='0.42'/%3E%3Cpath d='M-60 56 C-36 56 -24 43 0 43 C24 43 36 56 60 56 C84 56 96 43 120 43 C144 43 156 56 180 56' stroke-opacity='0.95'/%3E%3Cpath d='M-60 61 C-36 61 -24 48 0 48 C24 48 36 61 60 61 C84 61 96 48 120 48 C144 48 156 61 180 61' stroke-opacity='0.78'/%3E%3Cpath d='M-60 66 C-36 66 -24 53 0 53 C24 53 36 66 60 66 C84 66 96 53 120 53 C144 53 156 66 180 66' stroke-opacity='0.64'/%3E%3Cpath d='M-60 71 C-36 71 -24 58 0 58 C24 58 36 71 60 71 C84 71 96 58 120 58 C144 58 156 71 180 71' stroke-opacity='0.52'/%3E%3Cpath d='M-60 76 C-36 76 -24 63 0 63 C24 63 36 76 60 76 C84 76 96 63 120 63 C144 63 156 76 180 76' stroke-opacity='0.42'/%3E%3Cpath d='M-60 -16 C-36 -16 -24 -29 0 -29 C24 -29 36 -16 60 -16 C84 -16 96 -29 120 -29 C144 -29 156 -16 180 -16' stroke-opacity='0.95'/%3E%3Cpath d='M-60 -11 C-36 -11 -24 -24 0 -24 C24 -24 36 -11 60 -11 C84 -11 96 -24 120 -24 C144 -24 156 -11 180 -11' stroke-opacity='0.78'/%3E%3Cpath d='M-60 -6 C-36 -6 -24 -19 0 -19 C24 -19 36 -6 60 -6 C84 -6 96 -19 120 -19 C144 -19 156 -6 180 -6' stroke-opacity='0.64'/%3E%3Cpath d='M-60 -1 C-36 -1 -24 -14 0 -14 C24 -14 36 -1 60 -1 C84 -1 96 -14 120 -14 C144 -14 156 -1 180 -1' stroke-opacity='0.52'/%3E%3Cpath d='M-60 4 C-36 4 -24 -9 0 -9 C24 -9 36 4 60 4 C84 4 96 -9 120 -9 C144 -9 156 4 180 4' stroke-opacity='0.42'/%3E%3C/g%3E%3C/svg%3E");
+    opacity: 0.12;
   }
 }
 

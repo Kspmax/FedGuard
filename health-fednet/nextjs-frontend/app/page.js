@@ -129,9 +129,9 @@ export default function FedGuardHomePage() {
     .join(' ');
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
+    <div className="relative z-10 min-h-screen overflow-x-hidden text-foreground">
       {/* Clean Top Navigation */}
-      <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-md" role="banner">
+      <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur-md" role="banner">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5 text-foreground no-underline">
             <FedGuardLogo />
@@ -168,7 +168,7 @@ export default function FedGuardHomePage() {
         <section
           id="hero-section"
           aria-labelledby="hero-heading"
-          className="relative overflow-hidden rounded-2xl border bg-muted/25 p-6 sm:p-10"
+          className="relative overflow-hidden rounded-2xl border bg-card p-6 sm:p-10 shadow-sm"
         >
           <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-sky-500/12 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-emerald-500/8 blur-3xl" />
@@ -392,7 +392,7 @@ export default function FedGuardHomePage() {
       </main>
 
       <div className="clinical-divider" aria-hidden="true" />
-      <footer className="bg-muted/20 py-6" role="contentinfo">
+      <footer className="bg-card/95 py-6 backdrop-blur-sm" role="contentinfo">
         <div className="mx-auto flex max-w-6xl flex-col justify-between gap-3 px-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:px-6">
           <span>FedGuard · Privacy-Preserving Cardiac AI (DPDP Act 2023 &amp; ABDM HFR)</span>
           <div className="flex items-center gap-4">

@@ -1,6 +1,6 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
 /**
@@ -16,6 +16,7 @@ export function SegmentedTabs({
   className,
   ariaLabel,
 }) {
+  const prefersReducedMotion = useReducedMotion();
   const sizeClasses =
     size === 'sm'
       ? 'px-3 py-1.5 text-xs'
@@ -56,7 +57,11 @@ export function SegmentedTabs({
             {active && (
               <motion.span
                 layoutId={layoutId}
-                transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.78 }}
+                transition={
+                  prefersReducedMotion
+                    ? { duration: 0.01 }
+                    : { type: 'spring', stiffness: 460, damping: 34, mass: 0.78 }
+                }
                 className="absolute inset-0 rounded-md bg-primary shadow-sm ring-1 ring-sky-400/35"
                 aria-hidden="true"
               />

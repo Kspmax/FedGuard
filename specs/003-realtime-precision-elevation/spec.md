@@ -49,7 +49,7 @@ Every page presents unified **FedGuard** branding, tabular numeric precision (`t
 **Acceptance Scenarios**:
 
 1. **Given** an unauthenticated user visits `/login`, **When** selecting `Doctor` or `Organization` in Sign In, **Then** credentials update clearly inside a clutter-free auth card with zero extra marketing panels.
-2. **Given** an Organization admin visits `/admin`, **When** choosing a preset (`Strict DP`, `ABDM Balanced`, `Fast Sync`) or out-of-range LR/L2 value, **Then** validation prevents invalid broadcast and gives crisp toast confirmation, while `How to Run` steps through `#approval-queue`, `#hyperparameters`, `#security-policies`, and `#consent-ledger`.
+2. **Given** an Organization admin visits `/admin`, **When** choosing a preset (`Strict DP`, `ABDM Balanced`, `Fast Sync`) or out-of-range LR/L2 value, **Then** validation prevents invalid broadcast and gives crisp toast confirmation, while `How to Run` steps through `#hyperparameters`, `#fleet-card`, `#security-policies`, and `#consent-artifacts`.
 
 ---
 
@@ -64,7 +64,7 @@ Every page presents unified **FedGuard** branding, tabular numeric precision (`t
 ### Functional Requirements
 
 - **FR-001**: System MUST unify visible page branding, titles, metadata, export filenames, and legal notices across `/`, `/login`, `/dashboard`, `/analytics`, `/admin`, `/cookies`, and `AppShell` under **FedGuard** (while keeping localStorage auth/cookie compatibility intact).
-- **FR-002**: `/`, `/dashboard`, `/analytics`, and `/admin` MUST implement visibility-aware live polling with displayed wall-clock `Synced HH:MM:SS` time, round-trip latency (`ms`), and manual `Sync` button.
+- **FR-002**: `/`, `/dashboard`, `/analytics`, and `/admin` MUST implement visibility-aware live polling with in-flight request deduplication (`inFlightRef`), displayed wall-clock `Synced HH:MM:SS` time, round-trip latency (`ms`), and manual `Sync` button.
 - **FR-003**: `/dashboard` MUST include an `Auto-Run` toggle (`Start Live` / `Pause Live`) inside `#training-card` (`FL Controls`) with mutual-exclusion `isStepping` request lock and automatic halt on `round >= totalRounds`, `epsilon >= maxEpsilon`, `isStopped`, `isPaused`, or auth failure.
 - **FR-004**: `/dashboard` CAD Screener MUST support both quick vitals and expandable all-13 LOINC/UCI clinical inputs (`UCI_CARDIAC_FEATURES`), clinical risk bands (`Low`, `Borderline`, `High`), and actionable guidance.
 - **FR-005**: `/analytics` MUST display real-time `Specificity`, `Precision (PPV)`, and `F1 Score`, plus a dynamic `Optimal (J)` threshold preset calculated from the active ROC curve.

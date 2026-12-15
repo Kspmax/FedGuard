@@ -71,6 +71,9 @@ A Healthcare Organization administrator signs in on `/login` and accesses `/dash
 - **FR-004**: System MUST evaluate inter-hospital and regional fairness (`accuracyParityRatio`, `maxAccuracyGap`, `sensitivityGap`) across Indian regions after each round.
 - **FR-005**: System MUST protect all FL mutation endpoints (`training`, `config`, `quarantine`, `consent`) with server-side `requireOrgAuth` verification.
 - **FR-006**: System MUST maintain an append-only SHA-256 hash-chained audit log for every round, config change, quarantine toggle, and consent revocation.
+- **FR-007**: System MUST expose real-time CAD risk inference (`POST /api/fl/predict`) accepting 13 standardized cardiac features against the active global round weights without persisting patient inputs.
+- **FR-008**: System MUST expose dynamic clinical validation telemetry (`GET /api/fl/analytics`) computing threshold-specific confusion matrices, ROC curve points, sensitivity, specificity, macro-F1, and regional hospital cohort distributions.
+- **FR-009**: System MUST persist runtime weights, round history, audit logs, and node states to Supabase (`fl_runtime_state`, `audit_logs`, `hospital_nodes`) with deterministic fallback to the local coordinator baseline when Supabase is unprovisioned.
 
 ### Key Entities
 

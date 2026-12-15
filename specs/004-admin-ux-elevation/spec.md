@@ -50,9 +50,20 @@ Every control, metric tile, and form input on `/admin` communicates in plain, sc
 - **FR-004**: `/admin` `#hyperparameters` MUST display user-friendly preset descriptions and 1-line plain-English helper hints under every parameter input.
 - **FR-005**: `/admin` `#approval-queue` MUST always render (showing verified consortium status when 0 pending requests exist) so sidebar navigation and tours never hit missing anchors.
 - **FR-006**: `/admin` topbar MUST remain uncluttered (`How to Run`, `Nodes Status`, `Clinical Analytics`, `Export Audit`), relocating the technical `Schema` modal button cleanly into the compact system status bar.
+- **FR-007**: `/admin` MUST support live hospital node ping probes (`ms` latency + state summary) alongside safe hyperparameter bounds enforcement (`0.0001 <= lr <= 0.1`, `1 <= epochs <= 10`, `8 <= batchSize <= 128`, `1.0 <= epsilonBudget <= 20.0`, `0.1 <= l2Clip <= 5.0`).
+
+### Key Entities
+
+- **AdminTrainingState**: `{ liveRound, livePaused, liveStopped, liveEpsilon, ckptHash, isSteppingRound }` synchronizing top-level governance controls with `/api/fl/training` and `/api/fl/checkpoint`.
+- **GovernancePreset**: `{ label, hint, strategy, lr, epochs, batchSize, epsilonBudget, l2Clip }` mapping plain-English institutional profiles (`Strict Privacy`, `Balanced · Recommended`, `Fast Accuracy`) onto FL config.
 
 ## Success Criteria *(mandatory)*
 
 - **SC-001**: Zero clipped text across all 4 `/admin` KPI cards at `1280px` and `375px` viewports.
-- **SC-002**: 100% of `/admin` sidebar `#` anchors (`#approval-queue`, `#hyperparameters`, `#security-policies`) and tour targets resolve to mounted DOM elements.
+- **SC-002**: 100% of `/admin` sidebar `#` anchors (`#approval-queue`, `#hyperparameters`, `#security-policies`) and tour targets (`#admin-quickrun`, `#hyperparameters`, `#fleet-card`, `#security-policies`, `#consent-artifacts`) resolve to mounted DOM elements.
 - **SC-003**: `npm run build` exits with code `0` cleanly.
+
+## Assumptions
+
+- `requireOrgAuth` continues to authorize `/api/fl/training` and `/api/fl/config` mutations executed from `#admin-quickrun` and `#hyperparameters`.
+- Administrators operate `/admin` from both desktop consoles and tablet breakpoints without horizontal overflow.

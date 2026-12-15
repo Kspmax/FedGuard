@@ -84,7 +84,7 @@ From the landing page (`/`), clicking `How to Run` starts an entry tour anchored
 ### Measurable Outcomes
 
 - **SC-001**: Opening `How to Run` on `/`, `/dashboard`, or `/analytics` anchors the first step card cleanly above (or below if at top edge) its highlighted container within 300ms with zero static centered modal usage remaining.
-- **SC-002**: 100% of step target IDs (`#hero-heading`, `#network-heading`, `#training-card`, `#nodes-card`, `#accuracy-card`, `#privacy-card`, `#log-card`, `#topbar-actions`, `#convergence-benchmark`, `#roc-auc`, `#clinical-matrix`, `#data-skew`) resolve to rendered elements on their respective pages.
+- **SC-002**: 100% of step target IDs (`#hero-section`, `#network-section`, `#training-card`, `#nodes-card`, `#accuracy-card`, `#privacy-card`, `#log-card`, `#export-actions`, `#convergence-benchmark`, `#roc-auc`, `#clinical-matrix`, `#data-skew`, `#analytics-export-btn`) resolve to rendered elements on their respective pages.
 - **SC-003**: Users can reach the **After the Run** guidance in ≤ 6 clicks on `/dashboard` and transition directly into `/analytics?tour=1`.
 - **SC-004**: Production Next.js build (`npm run build`) completes with exit code `0` and zero TypeScript/lint/bundling errors.
 

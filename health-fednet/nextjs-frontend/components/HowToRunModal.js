@@ -377,7 +377,7 @@ export function GuidedTour({ open, onClose, steps = DEFAULT_STEPS, initialStep =
         initial={false}
         animate={{ x: cardLeft, y: cardTop }}
         transition={glideTransition}
-        className="fixed top-0 left-0 z-[95] rounded-xl border border-border bg-card text-card-foreground shadow-2xl"
+        className="fixed top-0 left-0 z-[95] rounded-xl clinical-edge bg-card text-card-foreground shadow-2xl"
         style={{ width: cardW }}
       >
         {/* Directional Pointer Arrow */}

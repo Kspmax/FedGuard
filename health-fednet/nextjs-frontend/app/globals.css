@@ -64,9 +64,9 @@
   --muted-foreground: #475569;
   --accent: #e6effa;
   --accent-foreground: #0a1628;
-  --border: #dbe4f0;
-  --input: #d2deed;
-  --ring: #0284c7;
+  --border: #1e3557;
+  --input: #233c63;
+  --ring: #0c356a;
 
   /* Sidebar */
   --sidebar: #f3f7fc;
@@ -75,8 +75,8 @@
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #e6effa;
   --sidebar-accent-foreground: #09111f;
-  --sidebar-border: #dbe4f0;
-  --sidebar-ring: #0284c7;
+  --sidebar-border: #1e3557;
+  --sidebar-ring: #0c356a;
 
   /* Semantic Medical Palette */
   --destructive: #ef4444;
@@ -217,6 +217,23 @@
   background-image: linear-gradient(90deg, #fde047 0%, #fbbf24 75%, #b45309 100%);
   color: #080603;
   box-shadow: 0 2px 14px rgba(251, 191, 36, 0.28);
+}
+
+/* Container Edges: Black -> Darker Blue perimeter gradient in Light, Obsidian -> Gold edge in Dark */
+.clinical-edge {
+  border: 1.5px solid transparent;
+  background-image:
+    linear-gradient(var(--card), var(--card)),
+    linear-gradient(135deg, #040507 0%, #070b14 75%, #0c356a 100%);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+}
+
+.dark .clinical-edge,
+[data-theme="dark"] .clinical-edge {
+  background-image:
+    linear-gradient(var(--card), var(--card)),
+    linear-gradient(135deg, #2b2110 0%, #785617 70%, #fbbf24 100%);
 }
 
 /* Sleek Horizontal Architectural Hairlines */

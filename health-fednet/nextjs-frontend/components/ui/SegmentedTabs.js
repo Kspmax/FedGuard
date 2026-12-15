@@ -29,7 +29,7 @@ export function SegmentedTabs({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        'relative inline-flex flex-wrap items-center gap-1 rounded-lg border bg-muted/45 p-1',
+        'relative inline-flex flex-wrap items-center gap-1 rounded-lg clinical-edge p-1',
         fullWidth && 'grid w-full',
         className
       )}

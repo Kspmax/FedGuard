@@ -64,8 +64,8 @@
   --muted-foreground: #475569;
   --accent: #e6effa;
   --accent-foreground: #0a1628;
-  --border: #1e3557;
-  --input: #233c63;
+  --border: rgba(12, 53, 106, 0.15);
+  --input: rgba(12, 53, 106, 0.20);
   --ring: #0c356a;
 
   /* Sidebar */
@@ -75,7 +75,7 @@
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #e6effa;
   --sidebar-accent-foreground: #09111f;
-  --sidebar-border: #1e3557;
+  --sidebar-border: rgba(12, 53, 106, 0.14);
   --sidebar-ring: #0c356a;
 
   /* Semantic Medical Palette */
@@ -126,8 +126,8 @@
   --muted-foreground: #b8ad96;
   --accent: #221c12;
   --accent-foreground: #fef3c7;
-  --border: #2e2516;
-  --input: #362b19;
+  --border: rgba(251, 191, 36, 0.16);
+  --input: rgba(251, 191, 36, 0.22);
   --ring: #fbbf24;
 
   /* Sidebar */
@@ -137,7 +137,7 @@
   --sidebar-primary-foreground: #080603;
   --sidebar-accent: #1d180f;
   --sidebar-accent-foreground: #fef3c7;
-  --sidebar-border: #271f12;
+  --sidebar-border: rgba(251, 191, 36, 0.14);
   --sidebar-ring: #fbbf24;
 
   /* Semantic Medical Palette */
@@ -218,12 +218,17 @@
   box-shadow: 0 2px 14px rgba(251, 191, 36, 0.28);
 }
 
-/* Container Edges: Black -> Darker Blue perimeter gradient in Light, Obsidian -> Gold edge in Dark */
+/* Container Edges: ultra-thin (~0.25px optical) black-to-dark-blue at corners/ends fading smoothly to 0 in the middle */
 .clinical-edge {
-  border: 1.5px solid transparent;
+  border: 0.5px solid transparent;
   background-image:
     linear-gradient(var(--card), var(--card)),
-    linear-gradient(135deg, #040507 0%, #070b14 75%, #0c356a 100%);
+    radial-gradient(
+      76% 76% at 50% 50%,
+      transparent 63%,
+      rgba(12, 53, 106, 0.34) 85%,
+      rgba(4, 5, 7, 0.62) 100%
+    );
   background-origin: border-box;
   background-clip: padding-box, border-box;
 }
@@ -232,7 +237,12 @@
 [data-theme="dark"] .clinical-edge {
   background-image:
     linear-gradient(var(--card), var(--card)),
-    linear-gradient(135deg, #2b2110 0%, #785617 70%, #fbbf24 100%);
+    radial-gradient(
+      76% 76% at 50% 50%,
+      transparent 63%,
+      rgba(251, 191, 36, 0.28) 85%,
+      rgba(251, 191, 36, 0.58) 100%
+    );
 }
 
 /* Sleek Horizontal Architectural Hairlines */

@@ -227,7 +227,7 @@ export default function FedGuardHomePage() {
                   <span>Accuracy progression</span>
                   <span className="font-mono">R0 → R{flState.round}</span>
                 </div>
-                <div className="h-24 w-full rounded-lg border bg-muted/20 px-1 py-1">
+                <div className="h-24 w-full rounded-lg clinical-edge px-1 py-1">
                   <MetricAreaChart
                     data={sparkData}
                     dataKey="value"

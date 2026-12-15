@@ -18,7 +18,7 @@ const buttonVariants = cva(
         success:
           'bg-emerald-600/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-600/25',
         outline:
-          'border bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground hover:border-[#0c356a]/45 dark:hover:border-amber-400/55',
+          'clinical-edge bg-card text-foreground shadow-xs hover:brightness-98 dark:hover:brightness-110',
         secondary:
           'bg-secondary text-secondary-foreground hover:bg-secondary/80 border border-border hover:border-[#0c356a]/40 dark:hover:border-amber-400/45',
         ghost:

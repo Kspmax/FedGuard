@@ -415,9 +415,99 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
     },
   ];
 
+  const dashboardTourSteps = useMemo(
+    () => [
+      {
+        id: 'dash-training',
+        targetId: 'training-card',
+        badge: 'Step 1 · Run Training',
+        title: 'Start, Pause, Stop, or Reset Training',
+        description: isOrg
+          ? 'Use FL Controls inside Training Control to execute +1 Round or +5 Rounds, pause aggregation, stop the session, or reset back to Round 0.'
+          : 'Training Control displays round progress and FL execution controls. Organization access unlocks Start (+1 / +5), Pause, Stop, and Reset buttons.',
+        highlights: ['+1 / +5 Rounds', 'Pause / Resume', 'Stop & Reset R0'],
+        tip: !isOrg
+          ? 'You are in Doctor Clinical View. Sign in via "Quick fill: Organization" to unlock Start, Pause, Stop, and Reset training controls.'
+          : null,
+        action: !isOrg
+          ? { label: 'Sign In as Organization', href: '/login?role=organization' }
+          : null,
+        onEnter: () => {
+          if (isOrg) setControlTab('controls');
+        },
+      },
+      {
+        id: 'dash-nodes',
+        targetId: 'nodes-card',
+        badge: 'Step 2 · Hospital Fleet',
+        title: 'Monitor & Guard Hospital Nodes',
+        description:
+          'AIIMS Delhi, Apollo Chennai, Narayana Bengaluru, and Medanta Gurugram compute local updates on-premise. Click any row to inspect round metrics or quarantine a noisy node.',
+        highlights: ['4 Indian HFR Centers', 'Local SGD Only', 'Byzantine Quarantine'],
+      },
+      {
+        id: 'dash-accuracy',
+        targetId: 'accuracy-card',
+        badge: 'Step 3 · Convergence',
+        title: 'Track Global Accuracy & Loss',
+        description:
+          'Hover across points on the chart to inspect held-out accuracy and AUROC after each federated aggregation round (currently Round ' +
+          round +
+          ' of ' +
+          totalRounds +
+          ').',
+        highlights: ['185 Held-out Patients', 'Per-Round AUROC', 'Hover Crosshair'],
+      },
+      {
+        id: 'dash-privacy',
+        targetId: 'privacy-card',
+        badge: 'Step 4 · DPDP Compliance',
+        title: 'Monitor Differential Privacy Budget',
+        description:
+          'Subsampled Rényi DP accumulates privacy spend (ε) toward the 8.0ε ceiling. Stop rounds or adjust noise multiplier in Admin if ε nears its limit.',
+        highlights: ['Rényi DP (ε, δ)', 'Ceiling: 8.0ε', 'Zero Raw Data Egress'],
+      },
+      {
+        id: 'dash-logs',
+        targetId: 'log-card',
+        badge: 'Step 5 · Tamper Audit',
+        title: 'Verify Hash-Chained Training Logs',
+        description:
+          'Every completed round and threshold event appends a SHA-256 hash-linked entry. Filter by OK, INFO, or WARN to verify run integrity.',
+        highlights: ['SHA-256 Hash Chain', 'OK / INFO / WARN Filters'],
+      },
+      {
+        id: 'dash-postrun-screener',
+        targetId: 'training-card',
+        badge: 'After the Run · Screen Patients',
+        title: 'Run Live CAD Risk Prediction',
+        description:
+          'After your training run finishes, use Live Cardiac CAD Screener right here: load a sample cohort row (Normal #5 or CAD #3) or adjust clinical biomarkers and click Run CAD Prediction.',
+        highlights: ['Normal #5 / CAD #3 Presets', '13 Biomarkers', 'Real Round ' + round + ' Weights'],
+        postRun: true,
+        onEnter: () => setControlTab('screener'),
+      },
+      {
+        id: 'dash-postrun-export',
+        targetId: 'export-actions',
+        badge: 'After the Run · Validate & Export',
+        title: 'Validate Analytics & Export Artifacts',
+        description:
+          'Next, open Clinical Analytics to tune ROC thresholds, verify the confusion matrix, and check North/South parity — or export your JSON audit / .pt model checkpoint right here.',
+        highlights: ['ROC Sensitivity Scrubber', 'Fairness Audit', isOrg ? 'Export JSON + .pt' : 'Clinical Report'],
+        postRun: true,
+        action: {
+          label: 'Continue to Analytics Tour',
+          href: '/analytics?tour=1',
+        },
+      },
+    ],
+    [isOrg, round, totalRounds]
+  );
+
   const topbarActions = (
     <>
-      <HowToRunButton size="sm" variant="outline" />
+      <HowToRunButton size="sm" variant="outline" steps={dashboardTourSteps} />
       <Badge variant={isStopped ? 'danger' : isPaused ? 'warning' : 'success'} id="system-status">
         <span className={`h-1.5 w-1.5 rounded-full ${isStopped ? 'bg-red-500' : isPaused ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'}`} />
         <span id="status-text">
@@ -425,26 +515,28 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
         </span>
       </Badge>
 
-      {isOrg ? (
-        <>
-          <Button variant="outline" size="sm" onClick={handleDownloadModel}>
-            <Download className="h-3.5 w-3.5" />
-            Checkpoint (.pt)
-          </Button>
-          <Link href="/admin" className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
-            Admin Console
+      <div id="export-actions" className="flex flex-wrap items-center gap-2">
+        {isOrg ? (
+          <>
+            <Button variant="outline" size="sm" onClick={handleDownloadModel}>
+              <Download className="h-3.5 w-3.5" />
+              Checkpoint (.pt)
+            </Button>
+            <Link href="/admin" className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+              Admin Console
+            </Link>
+          </>
+        ) : (
+          <Link href="/analytics" className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+            Clinical Analytics
           </Link>
-        </>
-      ) : (
-        <Link href="/analytics" className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
-          Clinical Analytics
-        </Link>
-      )}
+        )}
 
-      <Button variant="default" size="sm" onClick={handleExport}>
-        <Download className="h-3.5 w-3.5" />
-        {isOrg ? 'Export JSON' : 'Clinical Report'}
-      </Button>
+        <Button variant="default" size="sm" onClick={handleExport}>
+          <Download className="h-3.5 w-3.5" />
+          {isOrg ? 'Export JSON' : 'Clinical Report'}
+        </Button>
+      </div>
     </>
   );
 

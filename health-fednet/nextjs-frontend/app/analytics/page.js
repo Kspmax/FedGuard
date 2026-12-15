@@ -19,6 +19,7 @@ import {
 import { FHIR_PATHOLOGY_CATALOG, UCI_CARDIAC_FEATURES } from '../../lib/fhir';
 import { SUPABASE_PROJECT_REF } from '../../lib/supabase';
 import { AppShell } from '@/components/ui/AppShell';
+import { HowToRunButton } from '@/components/HowToRunModal';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { StatTile } from '@/components/ui/StatTile';
 import { Badge } from '@/components/ui/Badge';
@@ -264,8 +265,65 @@ export default function AnalyticsPage() {
     },
   ];
 
+  const analyticsTourSteps = useMemo(
+    () => [
+      {
+        id: 'analytics-convergence',
+        targetId: 'convergence-benchmark',
+        badge: 'Post-Run Step 1 · Benchmark',
+        title: 'Compare Federated vs Local Baselines',
+        description:
+          'Verify that federated aggregation (FedAvg / FedProx / SCAFFOLD) outperforms isolated single-hospital training across convergence rounds.',
+        highlights: ['Multi-center AUROC', 'Baseline Toggle'],
+      },
+      {
+        id: 'analytics-roc',
+        targetId: 'roc-auc',
+        badge: 'Post-Run Step 2 · Threshold',
+        title: 'Tune Clinical Decision Threshold',
+        description:
+          'Slide the operating threshold or choose Screening (0.35), Balanced (0.50), or Confirm (0.70) to balance sensitivity against false alarms.',
+        highlights: ['Sensitivity vs FPR', 'Interactive Slider'],
+      },
+      {
+        id: 'analytics-matrix',
+        targetId: 'clinical-matrix',
+        badge: 'Post-Run Step 3 · Matrix',
+        title: 'Inspect Clinical Confusion Matrix',
+        description:
+          'Verify True Positives vs False Negatives at your active threshold so missed CAD cases remain clinically safe.',
+        highlights: ['TP / TN / FP / FN', 'Live Re-computation'],
+      },
+      {
+        id: 'analytics-skew',
+        targetId: 'data-skew',
+        badge: 'Post-Run Step 4 · Regional Equity',
+        title: 'Audit North vs South Hospital Fairness',
+        description:
+          'Click individual Indian cardiac centers to check cohort sample balance, non-IID skew, and regional accuracy parity.',
+        highlights: ['North / South Parity', 'Non-IID Inspection'],
+      },
+      {
+        id: 'analytics-export',
+        targetId: 'analytics-export-btn',
+        badge: 'Final Step · Sign Off',
+        title: 'Export Clinical Validation Report',
+        description:
+          'Download the full JSON clinical validation bundle including AUROC, threshold settings, confusion counts, and regional fairness parity.',
+        highlights: ['Validation JSON', 'Threshold Snapshot'],
+        postRun: true,
+        action: {
+          label: 'Back to Live Monitor',
+          href: '/dashboard',
+        },
+      },
+    ],
+    []
+  );
+
   const topbarActions = (
     <>
+      <HowToRunButton size="sm" variant="outline" steps={analyticsTourSteps} />
       <Button
         variant={showWhyMetrics ? 'default' : 'outline'}
         size="sm"
@@ -283,7 +341,7 @@ export default function AnalyticsPage() {
       <Link href="/dashboard" className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
         Live Monitor
       </Link>
-      <Button variant="default" size="sm" onClick={handleExport}>
+      <Button id="analytics-export-btn" variant="default" size="sm" onClick={handleExport}>
         <Download className="h-3.5 w-3.5" />
         Export Report
       </Button>

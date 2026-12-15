@@ -49,6 +49,36 @@ const PROTOCOL_STEPS = [
   },
 ];
 
+const HOME_TOUR_STEPS = [
+  {
+    id: 'home-hero',
+    targetId: 'hero-section',
+    badge: 'Step 1 · Overview',
+    title: 'Zero-Egress Federated Training',
+    description:
+      'FedGuard boots pre-trained at Round 5 across 4 Indian cardiac hospitals. Follow the interactive Monitor walkthrough to run new rounds, pause, stop, or reset training.',
+    highlights: ['Pre-trained Round 5', '4 ABDM HFR Hospitals', 'DPDP Act 2023'],
+    action: {
+      label: 'Launch Interactive Monitor Tour',
+      href: '/dashboard?tour=1',
+    },
+  },
+  {
+    id: 'home-network',
+    targetId: 'network-section',
+    badge: 'After the Run · Telemetry',
+    title: 'Live Consortium Metrics & Next Steps',
+    description:
+      'After any training round completes, evaluate held-out accuracy, ROC-AUC, and North/South parity here, then move to Monitor to screen patients or Analytics to tune thresholds.',
+    highlights: ['CAD Screener', 'ROC Threshold Tuning', 'JSON / .pt Export'],
+    postRun: true,
+    action: {
+      label: 'Continue to Dashboard Walkthrough',
+      href: '/dashboard?tour=1',
+    },
+  },
+];
+
 const FALLBACK_HOSPITALS = [
   { id: 'aiims-delhi', name: 'AIIMS New Delhi', hfrId: 'IN-HFR-DL-0001', region: 'North India', samples: 303, acc: null },
   { id: 'apollo-chennai', name: 'Apollo Hospitals Chennai', hfrId: 'IN-HFR-TN-0042', region: 'South India', samples: 294, acc: null },
@@ -122,7 +152,7 @@ export default function FedGuardHomePage() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <HowToRunButton size="sm" variant="ghost" />
+            <HowToRunButton size="sm" variant="ghost" steps={HOME_TOUR_STEPS} />
             <ThemeToggle />
             <Link href="/login" className={buttonVariants({ variant: 'default', size: 'sm' })}>
               Sign In
@@ -135,6 +165,7 @@ export default function FedGuardHomePage() {
       <main className="mx-auto max-w-6xl space-y-12 px-4 py-8 sm:px-6 sm:py-12">
         {/* Theme-Matched 2-Column Clinical Hero */}
         <section
+          id="hero-section"
           aria-labelledby="hero-heading"
           className="relative overflow-hidden rounded-2xl border bg-muted/25 p-6 sm:p-10"
         >
@@ -265,7 +296,7 @@ export default function FedGuardHomePage() {
         </section>
 
         {/* Live Telemetry & Connected Indian Hospitals (Unified Clean Layout) */}
-        <section className="space-y-5" aria-labelledby="network-heading">
+        <section id="network-section" className="space-y-5" aria-labelledby="network-heading">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 id="network-heading" className="text-xl font-bold tracking-tight">

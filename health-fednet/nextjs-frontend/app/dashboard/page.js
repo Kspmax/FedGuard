@@ -749,7 +749,7 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
                 label="Held-Out Accuracy"
                 unit="%"
                 strokeColor="#10b981"
-                gradientEndColor="#38bdf8"
+                gradientEndColor="var(--chart-3)"
                 gradientId="dash-acc-grad"
                 onActiveIndexChange={setHoveredAccIdx}
               />
@@ -1182,8 +1182,8 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
                 dataKey="loss"
                 label="Cross-Entropy Loss"
                 unit=""
-                strokeColor="#38bdf8"
-                gradientEndColor="#0284c7"
+                strokeColor="var(--chart-3)"
+                gradientEndColor="var(--chart-3)"
                 gradientId="dash-loss-grad"
                 onActiveIndexChange={setHoveredLossIdx}
               />

@@ -4,7 +4,7 @@
 export function FedGuardLogo({ className = 'h-8 w-8', iconClassName = 'h-5 w-5' }) {
   return (
     <div
-      className={`flex shrink-0 items-center justify-center rounded-lg border border-sky-400/35 bg-gradient-to-br from-[#0b1f3f] via-[#0f2c59] to-[#071429] text-white shadow-[0_2px_10px_rgba(14,165,233,0.22)] ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-lg border border-sky-400/35 dark:border-amber-400/45 bg-gradient-to-br from-[#060910] via-[#0a1d3a] to-[#0c356a] dark:from-[#0e0c08] dark:via-[#1e170a] dark:to-[#92400e] text-white shadow-[0_2px_10px_rgba(12,53,106,0.28)] dark:shadow-[0_2px_10px_rgba(251,191,36,0.22)] ${className}`}
       aria-hidden="true"
     >
       <svg className={iconClassName} viewBox="0 0 32 32" fill="none">

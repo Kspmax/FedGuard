@@ -233,7 +233,7 @@ export default function FedGuardHomePage() {
                     dataKey="value"
                     label="Accuracy"
                     unit="%"
-                    strokeColor="#38bdf8"
+                    strokeColor="var(--chart-3)"
                     gradientEndColor="#10b981"
                     gradientId="home-spark-grad"
                     compact

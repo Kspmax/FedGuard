@@ -17,7 +17,7 @@ import {
 function ClinicalTooltip({ active, payload, label, unit = '', prefix = '' }) {
   if (!active || !payload || !payload.length) return null;
   return (
-    <div className="rounded-lg border border-sky-400/30 bg-card/95 px-3 py-2 text-xs shadow-xl backdrop-blur-md tabular-nums">
+    <div className="rounded-lg border border-[#0c356a]/30 dark:border-amber-400/35 bg-card/95 px-3 py-2 text-xs shadow-xl backdrop-blur-md tabular-nums">
       <div className="mb-1 font-mono text-[11px] font-semibold text-foreground">
         {prefix}
         {label}
@@ -80,13 +80,13 @@ export function MetricAreaChart({
       >
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor={gradientEndColor} stopOpacity={1} />
-            <stop offset="100%" stopColor={strokeColor} stopOpacity={1} />
+            <stop offset="0%" style={{ stopColor: gradientEndColor }} stopOpacity={1} />
+            <stop offset="100%" style={{ stopColor: strokeColor }} stopOpacity={1} />
           </linearGradient>
           <linearGradient id={`${gradientId}-fill`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={strokeColor} stopOpacity={0.32} />
-            <stop offset="75%" stopColor={gradientEndColor} stopOpacity={0.08} />
-            <stop offset="100%" stopColor={gradientEndColor} stopOpacity={0} />
+            <stop offset="0%" style={{ stopColor: strokeColor }} stopOpacity={0.32} />
+            <stop offset="75%" style={{ stopColor: gradientEndColor }} stopOpacity={0.08} />
+            <stop offset="100%" style={{ stopColor: gradientEndColor }} stopOpacity={0} />
           </linearGradient>
         </defs>
 
@@ -177,7 +177,7 @@ export function ConvergenceMultiChart({ data = [], selectedBaseline = 'all', onH
         />
         <Tooltip
           content={<ClinicalTooltip unit="%" />}
-          cursor={{ stroke: '#38bdf8', strokeOpacity: 0.35, strokeDasharray: '3 3' }}
+          cursor={{ stroke: 'var(--chart-3)', strokeOpacity: 0.4, strokeDasharray: '3 3' }}
         />
 
         {(selectedBaseline === 'all' || selectedBaseline === 'aiims-delhi') && (
@@ -223,10 +223,10 @@ export function RocCurveChart({ rocCurve = [[0, 0], [1, 1]], operatingFpr = 0, o
         <defs>
           <linearGradient id="roc-curve-stroke" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="#10b981" />
-            <stop offset="100%" stopColor="#38bdf8" />
+            <stop offset="100%" style={{ stopColor: 'var(--chart-3)' }} />
           </linearGradient>
           <linearGradient id="roc-curve-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.28} />
+            <stop offset="0%" style={{ stopColor: 'var(--chart-3)' }} stopOpacity={0.28} />
             <stop offset="100%" stopColor="#10b981" stopOpacity={0.02} />
           </linearGradient>
         </defs>
@@ -258,8 +258,8 @@ export function RocCurveChart({ rocCurve = [[0, 0], [1, 1]], operatingFpr = 0, o
           strokeOpacity={0.28}
           strokeDasharray="4 4"
         />
-        <ReferenceLine x={+operatingFpr.toFixed(3)} stroke="#38bdf8" strokeOpacity={0.35} strokeDasharray="3 3" />
-        <ReferenceLine y={+operatingTpr.toFixed(3)} stroke="#38bdf8" strokeOpacity={0.35} strokeDasharray="3 3" />
+        <ReferenceLine x={+operatingFpr.toFixed(3)} stroke="var(--chart-3)" strokeOpacity={0.4} strokeDasharray="3 3" />
+        <ReferenceLine y={+operatingTpr.toFixed(3)} stroke="var(--chart-3)" strokeOpacity={0.4} strokeDasharray="3 3" />
         <Area
           type="monotone"
           dataKey="tpr"
@@ -268,7 +268,7 @@ export function RocCurveChart({ rocCurve = [[0, 0], [1, 1]], operatingFpr = 0, o
           strokeWidth={2.8}
           fill="url(#roc-curve-fill)"
           dot={false}
-          activeDot={{ r: 5, fill: '#38bdf8', stroke: '#ffffff', strokeWidth: 2 }}
+          activeDot={{ r: 5, fill: 'var(--chart-3)', stroke: '#ffffff', strokeWidth: 2 }}
           animationDuration={400}
         />
         <ReferenceDot
@@ -276,7 +276,7 @@ export function RocCurveChart({ rocCurve = [[0, 0], [1, 1]], operatingFpr = 0, o
           y={+operatingTpr.toFixed(3)}
           r={6}
           fill="#ffffff"
-          stroke="#0284c7"
+          stroke="var(--chart-3)"
           strokeWidth={2.5}
           ifOverflow="extendDomain"
         />

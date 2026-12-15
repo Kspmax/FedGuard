@@ -8,9 +8,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-gradient-to-r from-[#0a234a] via-[#0d3b75] to-[#0284c7] dark:from-[#0284c7] dark:via-[#0ea5e9] dark:to-[#38bdf8] text-white dark:text-[#041021] font-semibold hover:brightness-110 shadow-[0_2px_10px_rgba(14,165,233,0.24)]',
+          'clinical-btn-gradient font-semibold hover:brightness-110',
         primary:
-          'bg-gradient-to-r from-[#0a234a] via-[#0d3b75] to-[#0284c7] dark:from-[#0284c7] dark:via-[#0ea5e9] dark:to-[#38bdf8] text-white dark:text-[#041021] font-semibold hover:brightness-110 shadow-[0_2px_10px_rgba(14,165,233,0.24)]',
+          'clinical-btn-gradient font-semibold hover:brightness-110',
         destructive:
           'bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/80',
         danger:
@@ -18,12 +18,12 @@ const buttonVariants = cva(
         success:
           'bg-emerald-600/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-600/25',
         outline:
-          'border bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground hover:border-sky-500/45 dark:hover:border-sky-400/45',
+          'border bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground hover:border-[#0c356a]/45 dark:hover:border-amber-400/55',
         secondary:
-          'bg-secondary text-secondary-foreground hover:bg-secondary/80 border border-border hover:border-sky-500/40',
+          'bg-secondary text-secondary-foreground hover:bg-secondary/80 border border-border hover:border-[#0c356a]/40 dark:hover:border-amber-400/45',
         ghost:
           'text-foreground hover:bg-accent hover:text-accent-foreground',
-        link: 'text-sky-600 dark:text-sky-400 underline-offset-4 hover:underline',
+        link: 'text-[#0c356a] dark:text-amber-400 underline-offset-4 hover:underline',
       },
       size: {
         default: 'h-9 px-4 py-2 has-[>svg]:px-3',

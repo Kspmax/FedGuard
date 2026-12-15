@@ -78,6 +78,10 @@ export default function DashboardPage() {
   const [nodeFilter, setNodeFilter] = useState('all');
   const [nodeSearch, setNodeSearch] = useState('');
   const [selectedNode, setSelectedNode] = useState(null);
+  const [hoveredAccIdx, setHoveredAccIdx] = useState(null);
+  const [hoveredLossIdx, setHoveredLossIdx] = useState(null);
+  const [logFilter, setLogFilter] = useState('all');
+  const [controlTab, setControlTab] = useState('controls');
 
   const [supabaseStatus, setSupabaseStatus] = useState({ ok: true, tablesReady: false, latency: null, checking: true });
   const [backendStatus, setBackendStatus] = useState({ online: false });
@@ -139,10 +143,10 @@ export default function DashboardPage() {
     };
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     try {
+      await fetch('/api/auth/session', { method: 'DELETE' });
       localStorage.removeItem('healthfednet_user');
-      document.cookie = 'hfn_role=; path=/; max-age=0';
     } catch {}
     router.push('/login');
   };
@@ -364,6 +368,16 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
   const curLoss = lossHistory.length ? lossHistory[lossHistory.length - 1] : 0;
   const prevLoss = lossHistory.length > 1 ? lossHistory[lossHistory.length - 2] : curLoss;
   const lossDelta = +(prevLoss - curLoss).toFixed(3);
+  const filteredLogs = useMemo(() => {
+    if (logFilter === 'all') return logs;
+    return logs.filter((l) => l.lvl === logFilter);
+  }, [logs, logFilter]);
+
+  const activeAccIdx = hoveredAccIdx !== null ? Math.min(accData.length - 1, Math.max(0, hoveredAccIdx)) : accData.length - 1;
+  const activeAccRound = round - (accData.length - 1) + activeAccIdx;
+  const activeLossIdx = hoveredLossIdx !== null ? Math.min(lossData.length - 1, Math.max(0, hoveredLossIdx)) : lossData.length - 1;
+  const activeLossRound = round - (lossData.length - 1) + activeLossIdx;
+
   const isOrg = user.role === 'organization' || user.role === 'admin' || user.canAccessParameters === true;
 
   const navSections = [
@@ -532,14 +546,27 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
         {/* Accuracy Chart */}
         <Card id="accuracy-card" className="lg:col-span-2">
           <CardHeader className="border-b">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle>Global Model Accuracy</CardTitle>
-              <Badge variant="outline">Per Round</Badge>
+              <Badge variant="success" className="font-mono">
+                R{activeAccRound}: {accData[activeAccIdx]}%
+              </Badge>
             </div>
           </CardHeader>
           <CardContent className="space-y-2">
-            <div className="h-48 w-full">
-              <svg className="h-full w-full" viewBox="0 0 500 200" preserveAspectRatio="none">
+            <div className="h-48 w-full select-none">
+              <svg
+                className="h-full w-full cursor-crosshair"
+                viewBox="0 0 500 200"
+                preserveAspectRatio="none"
+                onMouseMove={(e) => {
+                  if (accData.length <= 1) return setHoveredAccIdx(0);
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const rel = Math.max(0, Math.min(1, (e.clientX - rect.left - 10) / Math.max(1, rect.width - 20)));
+                  setHoveredAccIdx(Math.round(rel * (accData.length - 1)));
+                }}
+                onMouseLeave={() => setHoveredAccIdx(null)}
+              >
                 <defs>
                   <linearGradient id="bw-acc-area" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#10b981" stopOpacity="0.22" />
@@ -549,10 +576,29 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
                 {[0, 50, 100, 150, 200].map((y) => (
                   <line key={y} x1="0" y1={y} x2="500" y2={y} stroke="currentColor" strokeOpacity="0.08" />
                 ))}
+                {accPoints[activeAccIdx] && (
+                  <line
+                    x1={accPoints[activeAccIdx][0]}
+                    y1="10"
+                    x2={accPoints[activeAccIdx][0]}
+                    y2="190"
+                    stroke="currentColor"
+                    strokeOpacity="0.25"
+                    strokeDasharray="3,3"
+                  />
+                )}
                 <path d={accAreaPath} fill="url(#bw-acc-area)" />
                 <polyline points={accPolyline} fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                 {accPoints.map(([x, y], i) => (
-                  <circle key={i} cx={x} cy={y} r="4" fill="#ffffff" stroke="#10b981" strokeWidth="2" />
+                  <circle
+                    key={i}
+                    cx={x}
+                    cy={y}
+                    r={i === activeAccIdx ? 5.5 : 3.5}
+                    fill={i === activeAccIdx ? '#10b981' : '#ffffff'}
+                    stroke={i === activeAccIdx ? '#ffffff' : '#10b981'}
+                    strokeWidth="2"
+                  />
                 ))}
               </svg>
             </div>
@@ -609,7 +655,26 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
               </div>
             </div>
 
-            {isOrg ? (
+            {isOrg && (
+              <div className="grid grid-cols-2 gap-1.5 rounded-lg border bg-muted/30 p-1">
+                <Button
+                  variant={controlTab === 'controls' ? 'default' : 'ghost'}
+                  size="xs"
+                  onClick={() => setControlTab('controls')}
+                >
+                  FL Controls
+                </Button>
+                <Button
+                  variant={controlTab === 'screener' ? 'default' : 'ghost'}
+                  size="xs"
+                  onClick={() => setControlTab('screener')}
+                >
+                  CAD Screener
+                </Button>
+              </div>
+            )}
+
+            {isOrg && controlTab === 'controls' ? (
               <div className="space-y-2">
                 <div className="grid grid-cols-3 gap-2">
                   <Button variant="default" size="sm" onClick={handleNextRound}>
@@ -639,7 +704,7 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
               <div className="space-y-2.5 rounded-lg border bg-muted/20 p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold">Live Cardiac CAD Screener</span>
-                  <Badge variant="success">Doctor Inference</Badge>
+                  <Badge variant="success">Real Cohort Inference</Badge>
                 </div>
                 <div className="flex gap-1.5">
                   <Button
@@ -650,7 +715,7 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
                       setScreenerResult(null);
                     }}
                   >
-                    Low-Risk Profile
+                    Normal Row (#5)
                   </Button>
                   <Button
                     variant="outline"
@@ -660,7 +725,7 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
                       setScreenerResult(null);
                     }}
                   >
-                    Elevated-Risk Profile
+                    CAD Row (#3)
                   </Button>
                 </div>
                 <div className="grid grid-cols-3 gap-1.5 text-[10px]">
@@ -692,13 +757,17 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
                   {isPredicting ? 'Evaluating Model...' : `Run CAD Prediction (R${round})`}
                 </Button>
                 {screenerResult && (
-                  <div className="rounded border bg-background px-2.5 py-2 text-xs">
+                  <div className="space-y-1.5 rounded border bg-background px-2.5 py-2 text-xs">
                     <div className="flex items-center justify-between font-semibold">
                       <span>{screenerResult.prediction}</span>
-                      <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                      <span className={`font-mono ${screenerResult.cadProbabilityPct >= 50 ? 'text-amber-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
                         {screenerResult.cadProbabilityPct}% CAD
                       </span>
                     </div>
+                    <Progress
+                      value={screenerResult.cadProbabilityPct}
+                      indicatorClassName={screenerResult.cadProbabilityPct >= 50 ? 'bg-amber-500' : 'bg-emerald-500'}
+                    />
                   </div>
                 )}
               </div>
@@ -848,11 +917,11 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Noise multiplier σ</span>
-                <span className="font-mono font-semibold">1.1</span>
+                <span className="font-mono font-semibold">1.3</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Gradient clip C</span>
-                <span className="font-mono font-semibold">1.0</span>
+                <span className="font-mono font-semibold">{runtimeConfig.l2Clip || 1.5}</span>
               </div>
             </div>
           </CardContent>
@@ -861,14 +930,27 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
         {/* Loss Chart */}
         <Card id="loss-card">
           <CardHeader className="border-b">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle>Training Loss</CardTitle>
-              <Badge variant="outline">Per Round</Badge>
+              <Badge variant="info" className="font-mono">
+                R{activeLossRound}: {lossData[activeLossIdx]}
+              </Badge>
             </div>
           </CardHeader>
           <CardContent className="space-y-2">
-            <div className="h-44 w-full">
-              <svg className="h-full w-full" viewBox="0 0 500 200" preserveAspectRatio="none">
+            <div className="h-44 w-full select-none">
+              <svg
+                className="h-full w-full cursor-crosshair"
+                viewBox="0 0 500 200"
+                preserveAspectRatio="none"
+                onMouseMove={(e) => {
+                  if (lossData.length <= 1) return setHoveredLossIdx(0);
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const rel = Math.max(0, Math.min(1, (e.clientX - rect.left - 10) / Math.max(1, rect.width - 20)));
+                  setHoveredLossIdx(Math.round(rel * (lossData.length - 1)));
+                }}
+                onMouseLeave={() => setHoveredLossIdx(null)}
+              >
                 <defs>
                   <linearGradient id="bw-loss-area" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.22" />
@@ -878,8 +960,30 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
                 {[0, 50, 100, 150, 200].map((y) => (
                   <line key={y} x1="0" y1={y} x2="500" y2={y} stroke="currentColor" strokeOpacity="0.08" />
                 ))}
+                {lossPoints[activeLossIdx] && (
+                  <line
+                    x1={lossPoints[activeLossIdx][0]}
+                    y1="10"
+                    x2={lossPoints[activeLossIdx][0]}
+                    y2="190"
+                    stroke="currentColor"
+                    strokeOpacity="0.25"
+                    strokeDasharray="3,3"
+                  />
+                )}
                 <path d={lossAreaPath} fill="url(#bw-loss-area)" />
                 <polyline points={lossPolyline} fill="none" stroke="#0ea5e9" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                {lossPoints.map(([x, y], i) => (
+                  <circle
+                    key={i}
+                    cx={x}
+                    cy={y}
+                    r={i === activeLossIdx ? 5 : 3}
+                    fill={i === activeLossIdx ? '#0ea5e9' : '#ffffff'}
+                    stroke={i === activeLossIdx ? '#ffffff' : '#0ea5e9'}
+                    strokeWidth="2"
+                  />
+                ))}
               </svg>
             </div>
             <div className="flex justify-between font-mono text-[10px] text-muted-foreground" aria-hidden="true">
@@ -893,36 +997,54 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
         {/* Live Training Log */}
         <Card id="log-card" className="lg:col-span-2">
           <CardHeader className="border-b">
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle>Live Training Log</CardTitle>
-              <Badge variant="success">● Streaming</Badge>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CardTitle>Live Training Log</CardTitle>
+                <Badge variant="success">● Hash-Chained</Badge>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {['all', 'OK', 'INFO', 'WARN'].map((lvl) => (
+                  <Button
+                    key={lvl}
+                    variant={logFilter === lvl ? 'default' : 'outline'}
+                    size="xs"
+                    onClick={() => setLogFilter(lvl)}
+                  >
+                    {lvl === 'all' ? 'All' : lvl}
+                  </Button>
+                ))}
+              </div>
             </div>
           </CardHeader>
           <CardContent>
             <ScrollArea className="h-52 rounded-lg border bg-muted/30 p-3">
               <div ref={logContainerRef} className="space-y-1.5 font-mono text-xs" role="log">
-                {logs.map((item) => (
-                  <div key={item.id} className="flex items-start gap-2">
-                    <span className="shrink-0 text-muted-foreground">{item.time}</span>
-                    <span
-                      className={`shrink-0 font-semibold ${
-                        item.lvl === 'OK'
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : item.lvl === 'WARN'
-                          ? 'text-amber-600 dark:text-amber-400'
-                          : item.lvl === 'ERROR'
-                          ? 'text-red-600 dark:text-red-400'
-                          : 'text-sky-600 dark:text-sky-400'
-                      }`}
-                    >
-                      [{item.lvl}]
-                    </span>
-                    <span>{item.msg}</span>
-                    {item.hash && item.hash !== 'pending' && (
-                      <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">#{item.hash}</span>
-                    )}
-                  </div>
-                ))}
+                {filteredLogs.length === 0 ? (
+                  <div className="py-8 text-center text-muted-foreground">No {logFilter} events recorded yet.</div>
+                ) : (
+                  filteredLogs.map((item) => (
+                    <div key={item.id} className="flex items-start gap-2">
+                      <span className="shrink-0 text-muted-foreground">{item.time}</span>
+                      <span
+                        className={`shrink-0 font-semibold ${
+                          item.lvl === 'OK'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : item.lvl === 'WARN'
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : item.lvl === 'ERROR'
+                            ? 'text-red-600 dark:text-red-400'
+                            : 'text-sky-600 dark:text-sky-400'
+                        }`}
+                      >
+                        [{item.lvl}]
+                      </span>
+                      <span>{item.msg}</span>
+                      {item.hash && item.hash !== 'pending' && (
+                        <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">#{item.hash}</span>
+                      )}
+                    </div>
+                  ))
+                )}
               </div>
             </ScrollArea>
           </CardContent>

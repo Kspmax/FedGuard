@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getFlCoordinator, proxyFastApi } from '@/lib/flEngine';
+import { getHydratedFlCoordinator, proxyFastApi } from '@/lib/flEngine';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,5 +15,6 @@ export async function POST(req) {
     return NextResponse.json(remote);
   }
 
-  return NextResponse.json(getFlCoordinator().predictPatient(features));
+  const coord = await getHydratedFlCoordinator();
+  return NextResponse.json(coord.predictPatient(features));
 }

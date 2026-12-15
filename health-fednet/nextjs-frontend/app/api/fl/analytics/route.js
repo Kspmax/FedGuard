@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getFlCoordinator, proxyFastApi } from '@/lib/flEngine';
+import { getHydratedFlCoordinator, proxyFastApi } from '@/lib/flEngine';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,8 +13,9 @@ export async function GET(req) {
     return NextResponse.json({ ...remote, engine: 'python-fastapi-uci-fl' });
   }
 
+  const coord = await getHydratedFlCoordinator();
   return NextResponse.json({
-    engine: 'node-uci-cardiac-fl',
-    ...getFlCoordinator().getAnalytics(threshold),
+    engine: 'node-india-hfr-cardiac-fl',
+    ...coord.getAnalytics(threshold),
   });
 }

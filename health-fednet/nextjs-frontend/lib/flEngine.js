@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { createClient } from '@supabase/supabase-js';
 
 export const CARDIAC_FEATURES = [
   'age',
@@ -61,41 +62,8 @@ export const UCI_HOSPITAL_PROFILES = [
   },
 ];
 
-// Standard population reference scale from non-missing UCI cardiac records
-const REF_MEANS = [53.5, 0.79, 3.25, 132.1, 246.7, 0.17, 0.6, 137.5, 0.39, 0.88, 1.77, 0.68, 5.08];
-const REF_STDS = [9.4, 0.41, 0.93, 19.1, 51.8, 0.37, 0.81, 25.6, 0.49, 1.09, 0.61, 0.94, 1.93];
-
-function resolveCardiacDataDir() {
-  const candidates = [
-    path.resolve(process.cwd(), '../data/cardiac'),
-    path.resolve(process.cwd(), 'health-fednet/data/cardiac'),
-    path.resolve(process.cwd(), 'data/cardiac'),
-  ];
-  for (const dir of candidates) {
-    if (fs.existsSync(path.join(dir, 'cleveland.data'))) {
-      return dir;
-    }
-  }
-  throw new Error('Could not locate real UCI cardiac dataset directory (data/cardiac).');
-}
-
-function createRng(seed) {
-  let t = seed >>> 0;
-  return () => {
-    t += 0x6d2b79f5;
-    let x = Math.imul(t ^ (t >>> 15), 1 | t);
-    x ^= x + Math.imul(x ^ (x >>> 7), 61 | x);
-    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function randn(rng, std = 1.0) {
-  const u1 = Math.max(1e-7, rng());
-  const u2 = rng();
-  return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2) * std;
-}
-
-function loadHospitalCohort(profile, dataDir) {
+// Federated feature scaling derived at Round 0 from per-hospital sufficient statistics (count, sum, sumSq)
+function parseHospitalRaw(profile, dataDir) {
   const filePath = path.join(dataDir, profile.filename);
   const content = fs.readFileSync(filePath, 'utf-8');
   const lines = content.split(/\r?\n/).filter((l) => l.trim().length > 0);
@@ -126,34 +94,127 @@ function loadHospitalCohort(profile, dataDir) {
   const testRaw = [...posRows.slice(splitPos), ...negRows.slice(splitNeg)];
 
   const nFeatures = 13;
-  const trainMeans = new Array(nFeatures).fill(0);
+  const counts = new Array(nFeatures).fill(0);
+  const sums = new Array(nFeatures).fill(0);
+  const sumSqs = new Array(nFeatures).fill(0);
+  const localMeans = new Array(nFeatures).fill(0);
+
   for (let j = 0; j < nFeatures; j++) {
-    const vals = trainRaw.map((r) => r.feats[j]).filter((v) => v !== null);
-    trainMeans[j] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : REF_MEANS[j];
+    for (const r of trainRaw) {
+      const v = r.feats[j];
+      if (v !== null) {
+        counts[j] += 1;
+        sums[j] += v;
+        sumSqs[j] += v * v;
+      }
+    }
+    localMeans[j] = counts[j] > 0 ? sums[j] / counts[j] : 0;
   }
-
-  const imputeAndScale = (rows) =>
-    rows.map((r) => ({
-      x: r.feats.map((v, j) => {
-        const val = v === null ? trainMeans[j] : v;
-        return +((val - REF_MEANS[j]) / REF_STDS[j]).toFixed(6);
-      }),
-      y: r.label,
-    }));
-
-  const trainData = imputeAndScale(trainRaw);
-  const testData = imputeAndScale(testRaw);
 
   return {
     profile,
-    XTrain: trainData.map((r) => r.x),
-    yTrain: trainData.map((r) => r.y),
-    XTest: testData.map((r) => r.x),
-    yTest: testData.map((r) => r.y),
+    trainRaw,
+    testRaw,
+    localMeans,
+    stats: { counts, sums, sumSqs },
     total: rawRows.length,
     normalCount: negRows.length,
     cadCount: posRows.length,
   };
+}
+
+function standardizeCohortsFederated(parsedList) {
+  const nFeatures = 13;
+  const means = new Array(nFeatures).fill(0);
+  const stds = new Array(nFeatures).fill(1);
+
+  for (let j = 0; j < nFeatures; j++) {
+    let totalCount = 0;
+    let totalSum = 0;
+    let totalSumSq = 0;
+    for (const item of parsedList) {
+      totalCount += item.stats.counts[j];
+      totalSum += item.stats.sums[j];
+      totalSumSq += item.stats.sumSqs[j];
+    }
+    const mean = totalCount > 0 ? totalSum / totalCount : 0;
+    const variance = totalCount > 1 ? Math.max(1e-6, totalSumSq / totalCount - mean * mean) : 1;
+    means[j] = +mean.toFixed(4);
+    stds[j] = +Math.sqrt(variance).toFixed(4);
+  }
+
+  const cohorts = parsedList.map((item) => {
+    const imputeAndScale = (rows) =>
+      rows.map((r) => ({
+        x: r.feats.map((v, j) => {
+          const val = v === null ? (item.stats.counts[j] > 0 ? item.localMeans[j] : means[j]) : v;
+          return +((val - means[j]) / stds[j]).toFixed(6);
+        }),
+        y: r.label,
+      }));
+    const trainData = imputeAndScale(item.trainRaw);
+    const testData = imputeAndScale(item.testRaw);
+    return {
+      profile: item.profile,
+      XTrain: trainData.map((r) => r.x),
+      yTrain: trainData.map((r) => r.y),
+      XTest: testData.map((r) => r.x),
+      yTest: testData.map((r) => r.y),
+      total: item.total,
+      normalCount: item.normalCount,
+      cadCount: item.cadCount,
+    };
+  });
+
+  return { cohorts, means, stds };
+}
+
+// Subsampled Gaussian Rényi DP accountant converted to (epsilon, delta=1e-5)
+function computeCumulativeRdpEpsilon(rounds, { batchSize = 24, epochs = 2, avgTrainSize = 184, sigma = 1.3, delta = 1e-5 }) {
+  if (rounds <= 0) return 0;
+  const q = Math.min(1, Math.max(0.01, batchSize / Math.max(1, avgTrainSize)));
+  const stepsPerRound = Math.max(1, Math.ceil(avgTrainSize / Math.max(1, batchSize))) * Math.max(1, epochs);
+  const totalSteps = rounds * stepsPerRound;
+  const s = Math.max(0.3, sigma);
+  const logInvDelta = Math.log(1 / delta);
+
+  let bestEps = Infinity;
+  for (let alpha = 2; alpha <= 64; alpha++) {
+    const rdpPerStep = (q * q * alpha) / (2 * s * s);
+    const eps = totalSteps * rdpPerStep + logInvDelta / (alpha - 1);
+    if (eps < bestEps) bestEps = eps;
+  }
+  return +bestEps.toFixed(2);
+}
+
+function resolveCardiacDataDir() {
+  const candidates = [
+    path.resolve(process.cwd(), '../data/cardiac'),
+    path.resolve(process.cwd(), 'health-fednet/data/cardiac'),
+    path.resolve(process.cwd(), 'data/cardiac'),
+  ];
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, 'cleveland.data'))) {
+      return dir;
+    }
+  }
+  throw new Error('Could not locate real UCI cardiac dataset directory (data/cardiac).');
+}
+
+function createRng(seed) {
+  let t = seed >>> 0;
+  return () => {
+    t += 0x6d2b79f5;
+    let x = Math.imul(t ^ (t >>> 15), 1 | t);
+    x ^= x + Math.imul(x ^ (x >>> 7), 61 | x);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function randn(rng, std = 1.0) {
+  const u1 = Math.max(1e-7, rng());
+  const u2 = rng();
+  return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2) * std;
 }
 
 function initLinearWeights(seed = 7) {
@@ -234,11 +295,12 @@ function l2Norm(matrix) {
   return Math.sqrt(sum);
 }
 
-function clipAndNoise(delta, l2Clip, sigma, seed) {
+function clipAndNoise(delta, l2Clip, sigma, seed, batchSize = 24) {
   const rng = createRng(seed);
   const norm = l2Norm(delta);
   const scale = Math.min(1, l2Clip / Math.max(norm, 1e-8));
-  const noiseStd = sigma * l2Clip * 0.018;
+  // Per-batch averaged DP-SGD sensitivity: sigma * (C / batchSize)
+  const noiseStd = sigma * (l2Clip / Math.max(1, batchSize));
   const perturbed = delta.map((row) => row.map((v) => v * scale + randn(rng, noiseStd)));
   return { perturbed, rawNorm: +norm.toFixed(4) };
 }
@@ -340,7 +402,7 @@ class NodeFederationCoordinator {
     this.config = {
       strategy: 'FedAvg',
       lr: 0.015,
-      epochs: 3,
+      epochs: 2,
       batchSize: 24,
       epsilonBudget: 8.0,
       l2Clip: 1.5,
@@ -361,18 +423,21 @@ class NodeFederationCoordinator {
     this.prevHash = 'GENESIS';
     this.auditLogs = [];
 
-    this.cohorts = UCI_HOSPITAL_PROFILES.map((p) => {
-      const loaded = loadHospitalCohort(p, this.dataDir);
-      return {
-        ...loaded,
-        state: 'done',
-        sigma: 1.1,
-        zkProof: 'Pending Round 1',
-        consentActive: true,
-        acc: 0,
-        loss: 0,
-      };
-    });
+    const parsed = UCI_HOSPITAL_PROFILES.map((p) => parseHospitalRaw(p, this.dataDir));
+    const standardized = standardizeCohortsFederated(parsed);
+    this.featureMeans = standardized.means;
+    this.featureStds = standardized.stds;
+
+    this.cohorts = standardized.cohorts.map((loaded) => ({
+      ...loaded,
+      state: 'done',
+      sigma: 1.3,
+      zkProof: 'Pending Round 1',
+      consentActive: true,
+      acc: 0,
+      sensitivity: 0,
+      loss: 0,
+    }));
 
     const round0 = this.evaluateGlobal(0.5);
     this.accuracyHistory = [round0.accuracy];
@@ -381,7 +446,7 @@ class NodeFederationCoordinator {
     const total = this.cohorts.reduce((acc, c) => acc + c.total, 0);
     this.appendAudit(
       'INFO',
-      `Initialized Round 0 across ${this.cohorts.length} ABDM HFR Indian Cardiac centers (${total} patient records, DPDP Act 2023 zero-PII).`
+      `Initialized Round 0 across ${this.cohorts.length} ABDM HFR Indian Cardiac centers (${total} patient records, federated Round-0 scaling, DPDP Act 2023 zero-PII).`
     );
     return this.getState();
   }
@@ -480,7 +545,8 @@ class NodeFederationCoordinator {
         trained.delta,
         Number(this.config.l2Clip),
         c.sigma,
-        nextRound * 100 + c.profile.id.length
+        nextRound * 100 + c.profile.id.length,
+        Number(this.config.batchSize)
       );
 
       if (this.config.byzantineFilterEnabled && rawNorm > Math.max(2.5, Number(this.config.l2Clip) * 3.0)) {
@@ -489,7 +555,7 @@ class NodeFederationCoordinator {
         continue;
       }
 
-      c.zkProof = `zk-sha256:${sha256Short(`${c.profile.id}|R${nextRound}|norm=${rawNorm}`, 16)}`;
+      c.zkProof = `commit-sha256:${sha256Short(`${c.profile.id}|R${nextRound}|norm=${rawNorm}`, 16)}`;
       c.state = 'done';
       accepted.push({ delta: perturbed, samples: c.XTrain.length });
     }
@@ -521,12 +587,20 @@ class NodeFederationCoordinator {
       this.accuracyHistory.push(metrics.accuracy);
       this.lossHistory.push(metrics.loss);
 
-      const epsStep = Math.min(0.65, (0.05 * 8.0) / (1.1 * 1.1));
-      this.epsilon = +Math.min(Number(this.config.epsilonBudget), this.epsilon + epsStep).toFixed(2);
+      const avgTrainSize = Math.round(totalSamples / Math.max(1, accepted.length));
+      this.epsilon = Math.min(
+        Number(this.config.epsilonBudget),
+        computeCumulativeRdpEpsilon(this.round, {
+          batchSize: Number(this.config.batchSize),
+          epochs: Number(this.config.epochs),
+          avgTrainSize,
+          sigma: 1.3,
+        })
+      );
 
       this.appendAudit(
         'OK',
-        `Round ${this.round} (${this.config.strategy}) evaluated: acc=${metrics.accuracy}%, loss=${metrics.loss}, AUROC=${metrics.auroc}, ε=${this.epsilon}`
+        `Round ${this.round} (${this.config.strategy}) evaluated: acc=${metrics.accuracy}%, loss=${metrics.loss}, AUROC=${metrics.auroc}, RDP ε=${this.epsilon}`
       );
     }
 
@@ -537,7 +611,7 @@ class NodeFederationCoordinator {
     if (!Array.isArray(rawFeatures) || rawFeatures.length < 13) {
       throw new Error('Expected 13 numeric cardiac features.');
     }
-    const x = rawFeatures.slice(0, 13).map((v, j) => (Number(v) - REF_MEANS[j]) / REF_STDS[j]);
+    const x = rawFeatures.slice(0, 13).map((v, j) => (Number(v) - this.featureMeans[j]) / this.featureStds[j]);
     const probs = predictProba(this.globalWeights, x);
     return {
       round: this.round,
@@ -611,6 +685,8 @@ class NodeFederationCoordinator {
       aggregation_round: this.round,
       consensus_accuracy: this.accuracyHistory[this.accuracyHistory.length - 1],
       training_loss: this.lossHistory[this.lossHistory.length - 1],
+      encryption: 'Plaintext Weighted Aggregation (Node Serverless; TenSEAL CKKS in Python FastAPI)',
+      integrity_commitment: 'SHA-256 Norm Commitment + Hash-Chained Audit',
       privacy_epsilon: this.epsilon,
       privacy_delta: 1e-5,
       checkpoint_hash: `sha256:${ckptHash}`,
@@ -732,6 +808,83 @@ class NodeFederationCoordinator {
       auditLogs: this.auditLogs.slice(-30),
     };
   }
+  exportPersistedSnapshot() {
+    return {
+      round: this.round,
+      isPaused: this.isPaused,
+      isStopped: this.isStopped,
+      epsilon: this.epsilon,
+      globalWeights: this.globalWeights,
+      controlVariate: this.controlVariate,
+      accuracyHistory: this.accuracyHistory,
+      lossHistory: this.lossHistory,
+      config: this.config,
+      prevHash: this.prevHash,
+      auditLogs: this.auditLogs.slice(-30),
+      nodeStates: this.cohorts.map((c) => ({
+        id: c.profile.id,
+        state: c.state,
+        zkProof: c.zkProof,
+        consentActive: c.consentActive,
+      })),
+    };
+  }
+
+  applyPersistedSnapshot(snap) {
+    if (!snap || typeof snap !== 'object') return;
+    if (typeof snap.round === 'number') this.round = snap.round;
+    if (typeof snap.isPaused === 'boolean') this.isPaused = snap.isPaused;
+    if (typeof snap.isStopped === 'boolean') this.isStopped = snap.isStopped;
+    if (typeof snap.epsilon === 'number') this.epsilon = snap.epsilon;
+    if (Array.isArray(snap.globalWeights) && snap.globalWeights.length === 2) this.globalWeights = snap.globalWeights;
+    if (Array.isArray(snap.controlVariate) && snap.controlVariate.length === 2) this.controlVariate = snap.controlVariate;
+    if (Array.isArray(snap.accuracyHistory) && snap.accuracyHistory.length) this.accuracyHistory = snap.accuracyHistory;
+    if (Array.isArray(snap.lossHistory) && snap.lossHistory.length) this.lossHistory = snap.lossHistory;
+    if (snap.config) this.config = { ...this.config, ...snap.config };
+    if (snap.prevHash) this.prevHash = snap.prevHash;
+    if (Array.isArray(snap.auditLogs)) this.auditLogs = snap.auditLogs;
+    if (Array.isArray(snap.nodeStates)) {
+      for (const ns of snap.nodeStates) {
+        const c = this.cohorts.find((item) => item.profile.id === ns.id);
+        if (c) {
+          if (ns.state) c.state = ns.state;
+          if (ns.zkProof) c.zkProof = ns.zkProof;
+          if (typeof ns.consentActive === 'boolean') c.consentActive = ns.consentActive;
+        }
+      }
+    }
+    this.evaluateGlobal(0.5);
+  }
+
+  async persistState() {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !key) return;
+    try {
+      const sb = createClient(url, key);
+      await sb.from('fl_runtime_state').upsert({
+        id: 'primary',
+        state_json: this.exportPersistedSnapshot(),
+        updated_at: new Date().toISOString(),
+      });
+    } catch {}
+  }
+
+  async ensureHydrated() {
+    if (this._hydrated) return this;
+    this._hydrated = true;
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !key) return this;
+    try {
+      const sb = createClient(url, key);
+      const { data, error } = await sb.from('fl_runtime_state').select('state_json').eq('id', 'primary').single();
+      if (!error && data?.state_json) {
+        this.applyPersistedSnapshot(data.state_json);
+      }
+    } catch {}
+    return this;
+  }
 }
 
 export function getFlCoordinator() {
@@ -741,11 +894,18 @@ export function getFlCoordinator() {
   return globalThis.__hfnCardiacFlCoordinator;
 }
 
+export async function getHydratedFlCoordinator() {
+  const coord = getFlCoordinator();
+  await coord.ensureHydrated();
+  return coord;
+}
+
 export async function proxyFastApi(backendPath, method = 'GET', body = null) {
-  const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://127.0.0.1:8000';
+  const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+  if (!baseUrl) return null;
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 450);
+    const timer = setTimeout(() => controller.abort(), 800);
     const res = await fetch(`${baseUrl}${backendPath}`, {
       method,
       headers: { 'Content-Type': 'application/json' },

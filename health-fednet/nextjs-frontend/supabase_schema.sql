@@ -194,3 +194,13 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.consortium_config (id, strategy, lr, epochs, batch_size, epsilon_budget, l2_clip, ckks_enabled, zk_proof_enabled, byzantine_filter_enabled)
 VALUES ('primary', 'FedAvg', 0.0150, 3, 24, 8.0, 1.5, true, true, true)
 ON CONFLICT (id) DO NOTHING;
+
+-- 8. Ephemeral-Safe Serverless FL Runtime State Persistence (Survives Vercel Cold Starts)
+CREATE TABLE IF NOT EXISTS public.fl_runtime_state (
+    id TEXT PRIMARY KEY DEFAULT 'primary',
+    state_json JSONB NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.fl_runtime_state ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public read fl_runtime_state" ON public.fl_runtime_state FOR SELECT USING (true);
+CREATE POLICY "Public write fl_runtime_state" ON public.fl_runtime_state FOR ALL USING (true);

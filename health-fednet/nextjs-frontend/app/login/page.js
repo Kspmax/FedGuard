@@ -80,13 +80,20 @@ export default function LoginPage() {
       }
     } catch {}
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (session?.user) {
+        try {
+          await fetch('/api/auth/session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ accessToken: session.access_token }),
+          });
+        } catch {}
         const isOrg = session.user.user_metadata?.role === 'organization';
         const redirect = session.user.user_metadata?.redirect_path || (isOrg ? '/admin' : '/dashboard');
         const name = session.user.user_metadata?.full_name || session.user.email;
         setAuthMsg({ text: `Welcome back, ${name}. Redirecting…`, type: 'success' });
-        setTimeout(() => router.push(redirect), 600);
+        setTimeout(() => router.push(redirect), 500);
       }
     });
 
@@ -100,52 +107,30 @@ export default function LoginPage() {
     setIsLoading(true);
     setAuthMsg(null);
 
-    const isOrg = selectedRole === 'organization' || email.includes('org');
-    const roleConfig = PRECONFIGURED_USERS[isOrg ? 'organization' : 'doctor'];
-
-    const sessionPayload = {
-      name: roleConfig.name || email.split('@')[0],
-      role: isOrg ? 'organization' : 'doctor',
-      email,
-      institution: roleConfig.institution || 'Federated Partner',
-      canAccessParameters: isOrg,
-      avatar: isOrg ? 'O' : 'D',
-    };
-
     try {
-      const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
-      if (!signInErr && signInData?.user) {
-        const userMeta = signInData.user.user_metadata || {};
-        const userRole = userMeta.role || sessionPayload.role;
-        const userCanAccess = userRole === 'organization' || userMeta.can_access_parameters === true;
-
-        const livePayload = {
-          name: userMeta.full_name || sessionPayload.name,
-          role: userRole,
-          email,
-          institution: userMeta.institution || sessionPayload.institution,
-          canAccessParameters: userCanAccess,
-          avatar: userRole === 'organization' ? 'O' : 'D',
-        };
-
-        localStorage.setItem('healthfednet_user', JSON.stringify(livePayload));
-        document.cookie = `hfn_role=${userRole}; path=/; SameSite=Lax`;
-        setAuthMsg({
-          text: `Signed in via Supabase as ${livePayload.name} (${userRole.toUpperCase()}). Redirecting…`,
-          type: 'success',
-        });
-        setTimeout(() => router.push(userRole === 'organization' ? '/admin' : '/dashboard'), 600);
+      const res = await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.user) {
+        setAuthMsg({ text: data?.error || 'Invalid email or password.', type: 'error' });
+        setIsLoading(false);
         return;
       }
-    } catch {}
 
-    localStorage.setItem('healthfednet_user', JSON.stringify(sessionPayload));
-    document.cookie = `hfn_role=${sessionPayload.role}; path=/; SameSite=Lax`;
-    setAuthMsg({
-      text: `Access granted for ${sessionPayload.name}. (${isOrg ? 'Organization: Full Parameter Access' : 'Doctor: Clinical Access'})`,
-      type: 'success',
-    });
-    setTimeout(() => router.push(isOrg ? '/admin' : '/dashboard'), 600);
+      const liveUser = data.user;
+      localStorage.setItem('healthfednet_user', JSON.stringify(liveUser));
+      setAuthMsg({
+        text: `Signed in as ${liveUser.name} (${liveUser.role.toUpperCase()}). Redirecting…`,
+        type: 'success',
+      });
+      setTimeout(() => router.push(liveUser.role === 'organization' ? '/admin' : '/dashboard'), 450);
+    } catch {
+      setAuthMsg({ text: 'Authentication request failed. Please try again.', type: 'error' });
+      setIsLoading(false);
+    }
   };
 
   const handleSignUp = async (e) => {
@@ -164,35 +149,46 @@ export default function LoginPage() {
     const isOrg = signUpRole === 'organization';
 
     try {
-      const { error } = await signUpUser(signUpEmail, signUpPassword, {
+      const { data, error } = await signUpUser(signUpEmail, signUpPassword, {
         fullName: signUpName,
         role: signUpRole,
         institution: signUpInstitution || (isOrg ? 'Healthcare Organization' : 'Medical Practice'),
         hprId: signUpHprId || null,
       });
       if (error) {
-        console.warn('Supabase signup notice:', error.message);
+        setAuthMsg({ text: error.message || 'Sign-up failed.', type: 'error' });
+        setIsLoading(false);
+        return;
       }
 
-      const sessionPayload = {
-        name: signUpName,
-        email: signUpEmail,
-        role: signUpRole,
-        hprId: signUpHprId || null,
-        institution: signUpInstitution || (isOrg ? 'Healthcare Organization' : 'Medical Practice'),
-        canAccessParameters: isOrg,
-        avatar: isOrg ? 'O' : 'D',
-      };
-      localStorage.setItem('healthfednet_user', JSON.stringify(sessionPayload));
-      document.cookie = `hfn_role=${signUpRole}; path=/; SameSite=Lax`;
-
-      setAuthMsg({
-        text: error
-          ? `Local ${isOrg ? 'Organization' : 'Doctor'} session created (Supabase notice: ${error.message}).`
-          : `New ${isOrg ? 'Organization' : 'Doctor'} account registered in Supabase! Welcome, ${signUpName}.`,
-        type: 'success',
-      });
-      setTimeout(() => router.push(isOrg ? '/admin' : '/dashboard'), 700);
+      if (data?.session?.access_token) {
+        await fetch('/api/auth/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accessToken: data.session.access_token }),
+        });
+        const sessionPayload = {
+          name: signUpName,
+          email: signUpEmail,
+          role: signUpRole,
+          hprId: signUpHprId || null,
+          institution: signUpInstitution || (isOrg ? 'Healthcare Organization' : 'Medical Practice'),
+          canAccessParameters: isOrg,
+          avatar: isOrg ? 'O' : 'D',
+        };
+        localStorage.setItem('healthfednet_user', JSON.stringify(sessionPayload));
+        setAuthMsg({
+          text: `Registered ${isOrg ? 'Organization' : 'Doctor'} account in Supabase. Redirecting…`,
+          type: 'success',
+        });
+        setTimeout(() => router.push(isOrg ? '/admin' : '/dashboard'), 600);
+      } else {
+        setAuthMsg({
+          text: 'Account created in Supabase! Please check your email to confirm, then sign in.',
+          type: 'success',
+        });
+        setIsLoading(false);
+      }
     } catch (err) {
       setAuthMsg({ text: err?.message || 'Error creating account. Please try again.', type: 'error' });
       setIsLoading(false);

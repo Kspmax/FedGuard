@@ -19,7 +19,7 @@ from backend.models.classifier import (
     train_local_sgd,
 )
 from backend.monitoring.metrics_tracker import build_monitoring_summary
-from backend.privacy.dp_ckks import CKKSContextWrapper, rdp_epsilon_increment
+from backend.privacy.dp_ckks import CKKSContextWrapper, compute_cumulative_rdp_epsilon
 from backend.security.audit_chain import HashChainedAuditLog
 
 
@@ -140,7 +140,17 @@ class FederationCoordinator:
             self.round = next_round
             self.accuracy_history.append(eval_metrics["accuracy"])
             self.loss_history.append(eval_metrics["loss"])
-            self.epsilon = round(min(float(self.config["epsilonBudget"]), self.epsilon + rdp_epsilon_increment()), 2)
+            avg_train_size = round(total_samples / max(1, len(results)))
+            self.epsilon = min(
+                float(self.config["epsilonBudget"]),
+                compute_cumulative_rdp_epsilon(
+                    rounds=self.round,
+                    batch_size=int(self.config["batchSize"]),
+                    epochs=int(self.config["epochs"]),
+                    avg_train_size=avg_train_size,
+                    noise_multiplier=1.3,
+                ),
+            )
 
             self.audit.append(
                 "OK",

@@ -169,10 +169,10 @@ export default function AdminPage() {
     };
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     try {
+      await fetch('/api/auth/session', { method: 'DELETE' });
       localStorage.removeItem('healthfednet_user');
-      document.cookie = 'hfn_role=; path=/; max-age=0';
     } catch {}
     triggerToast('Session ended. Returning to login...', 'info');
     setTimeout(() => router.push('/login'), 500);
@@ -795,8 +795,8 @@ export default function AdminPage() {
               {
                 key: 'zkProofEnabled',
                 checked: zkProofEnabled,
-                title: 'Zero-Knowledge Gradient Proofs',
-                desc: 'Verify gradient validity without exposing weights',
+                title: 'SHA-256 Gradient Commitments',
+                desc: 'Verify gradient norm commitment without exposing raw tensors',
               },
               {
                 key: 'byzantineFilterEnabled',

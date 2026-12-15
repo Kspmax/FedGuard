@@ -17,7 +17,7 @@ from backend.security.zk_proofs import compute_zk_gradient_proof
 class HospitalEdgeClient:
     profile: HospitalProfile
     state: str = "done"  # training | done | waiting | quarantined
-    sigma: float = 1.1
+    sigma: float = 1.3
     acc: float = 0.0
     sensitivity: float = 0.0
     local_loss: float = 0.0
@@ -83,6 +83,7 @@ class HospitalEdgeClient:
             l2_clip=l2_clip,
             noise_multiplier=self.sigma,
             seed=round_num * 100 + len(self.profile.id),
+            batch_size=batch_size,
         )
 
         if byzantine_filter_enabled and not check_byzantine_outlier(raw_norm, max_norm=max(2.5, l2_clip * 3.0)):

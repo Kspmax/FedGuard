@@ -7,6 +7,7 @@ import {
   Activity,
   Download,
   Grid,
+  HelpCircle,
   LayoutGrid,
   Network,
   Play,
@@ -24,6 +25,12 @@ import { Badge } from '@/components/ui/Badge';
 import { Button, buttonVariants } from '@/components/ui/Button';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
 
+const THRESHOLD_PRESETS = [
+  { label: 'Screening (0.35)', value: 0.35 },
+  { label: 'Balanced (0.50)', value: 0.5 },
+  { label: 'Confirm (0.70)', value: 0.7 },
+];
+
 export default function AnalyticsPage() {
   const router = useRouter();
 
@@ -38,6 +45,9 @@ export default function AnalyticsPage() {
   const [selectedRegion, setSelectedRegion] = useState('all');
   const [threshold, setThreshold] = useState(0.5);
   const [isTrainingBatch, setIsTrainingBatch] = useState(false);
+  const [hoveredRound, setHoveredRound] = useState(null);
+  const [hoveredCell, setHoveredCell] = useState(null);
+  const [showWhyMetrics, setShowWhyMetrics] = useState(false);
 
   const [analytics, setAnalytics] = useState({
     round: 0,
@@ -93,21 +103,23 @@ export default function AnalyticsPage() {
   const handleRunTrainingBatch = async () => {
     setIsTrainingBatch(true);
     try {
-      await fetch('/api/fl/training', {
+      const res = await fetch('/api/fl/training', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'run-batch', count: 5 }),
       });
-      await loadAnalytics(threshold);
+      if (res.ok) {
+        await loadAnalytics(threshold);
+      }
     } finally {
       setIsTrainingBatch(false);
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     try {
+      await fetch('/api/auth/session', { method: 'DELETE' });
       localStorage.removeItem('healthfednet_user');
-      document.cookie = 'hfn_role=; path=/; max-age=0';
     } catch {}
     router.push('/login');
   };
@@ -118,6 +130,7 @@ export default function AnalyticsPage() {
   ];
   const fpr = fp / Math.max(1, tn + fp);
   const tpr = tp / Math.max(1, tp + fn);
+  const precision = tp / Math.max(1, tp + fp);
   const dotCx = 30 + fpr * 240;
   const dotCy = 180 - tpr * 160;
 
@@ -142,10 +155,31 @@ export default function AnalyticsPage() {
       })
       .join(' ');
 
-  const globalPoints = makePolyline(analytics.accuracyHistory);
-  const aiimsPoints = makePolyline(analytics.isolatedBaselines?.['aiims-delhi'] || []);
-  const apolloPoints = makePolyline(analytics.isolatedBaselines?.['apollo-chennai'] || []);
-  const narayanaPoints = makePolyline(analytics.isolatedBaselines?.['narayana-blr'] || []);
+  const globalSeries = analytics.accuracyHistory || [0];
+  const aiimsSeries = analytics.isolatedBaselines?.['aiims-delhi'] || [];
+  const apolloSeries = analytics.isolatedBaselines?.['apollo-chennai'] || [];
+  const narayanaSeries = analytics.isolatedBaselines?.['narayana-blr'] || [];
+  const medantaSeries = analytics.isolatedBaselines?.['medanta-gurugram'] || [];
+
+  const globalPoints = makePolyline(globalSeries);
+  const aiimsPoints = makePolyline(aiimsSeries);
+  const apolloPoints = makePolyline(apolloSeries);
+  const narayanaPoints = makePolyline(narayanaSeries);
+  const medantaPoints = makePolyline(medantaSeries);
+
+  const inspectIdx = hoveredRound !== null ? Math.min(nPoints - 1, Math.max(0, hoveredRound)) : nPoints - 1;
+  const inspectX = toSvgCoords(0, inspectIdx).x;
+
+  const handleConvergencePointer = (clientX, currentTarget) => {
+    if (nPoints <= 1) {
+      setHoveredRound(0);
+      return;
+    }
+    const rect = currentTarget.getBoundingClientRect();
+    const relX = ((clientX - rect.left) / Math.max(1, rect.width)) * W;
+    const clamped = Math.max(0, Math.min(1, (relX - PAD.l) / plotW));
+    setHoveredRound(Math.round(clamped * (nPoints - 1)));
+  };
 
   const rocPathD = useMemo(() => {
     const pts = analytics.rocCurve && analytics.rocCurve.length >= 2 ? analytics.rocCurve : [[0, 0], [1, 1]];
@@ -232,6 +266,14 @@ export default function AnalyticsPage() {
 
   const topbarActions = (
     <>
+      <Button
+        variant={showWhyMetrics ? 'default' : 'outline'}
+        size="sm"
+        onClick={() => setShowWhyMetrics((v) => !v)}
+      >
+        <HelpCircle className="h-3.5 w-3.5" />
+        {showWhyMetrics ? 'Hide Explanations' : 'Why These Stats?'}
+      </Button>
       {isOrg && (
         <Button variant="outline" size="sm" onClick={handleRunTrainingBatch} disabled={isTrainingBatch}>
           <Play className="h-3.5 w-3.5" />
@@ -243,14 +285,21 @@ export default function AnalyticsPage() {
       </Link>
       <Button variant="default" size="sm" onClick={handleExport}>
         <Download className="h-3.5 w-3.5" />
-        Export Validation Report
+        Export Report
       </Button>
     </>
   );
 
+  const cellExplanations = {
+    tn: `${tn} healthy patients correctly cleared (True Negatives).`,
+    fp: `${fp} healthy patients flagged for follow-up ECG (False Positives — raise threshold to reduce).`,
+    fn: `${fn} CAD patients missed at threshold ${threshold.toFixed(2)} (False Negatives — lower threshold to catch more).`,
+    tp: `${tp} CAD patients accurately detected (True Positives).`,
+  };
+
   return (
     <AppShell
-      pageTitle="Cardiac Federated Clinical Analytics & Validation"
+      pageTitle="Cardiac Clinical Analytics & Validation"
       navSections={navSections}
       user={user}
       onLogout={handleLogout}
@@ -261,45 +310,46 @@ export default function AnalyticsPage() {
         <StatTile
           label="Evaluated AUROC"
           value={analytics.auroc.toFixed(3)}
-          delta={`${Number(fedGain) >= 0 ? '+' : ''}${fedGain}% vs best isolated hospital`}
+          delta={showWhyMetrics ? 'Measures CAD vs Normal separation (0.85+ = strong)' : `${Number(fedGain) >= 0 ? '+' : ''}${fedGain}% vs best isolated hospital`}
           deltaTone={Number(fedGain) >= 0 ? 'up' : 'down'}
           icon={<TrendingUp className="h-4 w-4" />}
         />
         <StatTile
           label="Indian HFR Cohort"
           value={analytics.totalRecords.toLocaleString()}
-          delta={`${analytics.trainRecords} train / ${analytics.testRecords} held-out test`}
+          delta={showWhyMetrics ? '4 hospitals train locally; 185 unseen pts test' : `${analytics.trainRecords} train / ${analytics.testRecords} held-out test`}
           deltaTone="flat"
           icon={<Network className="h-4 w-4" />}
         />
         <StatTile
           label="F1-Score (CAD)"
           value={analytics.f1.toFixed(3)}
-          delta={`${analytics.sensitivity}% Sens · ${analytics.specificity}% Spec`}
+          delta={showWhyMetrics ? 'Balances catching CAD vs avoiding false alarms' : `${analytics.sensitivity}% Sens · ${analytics.specificity}% Spec`}
           deltaTone="up"
           icon={<ShieldCheck className="h-4 w-4" />}
         />
         <StatTile
           label="Held-Out Accuracy"
           value={`${analytics.accuracy}%`}
-          delta={`Round ${analytics.round} · Loss ${analytics.loss}`}
+          delta={showWhyMetrics ? 'Overall correctness on unseen patients' : `Round ${analytics.round} · Loss ${analytics.loss}`}
           deltaTone="up"
           icon={<Zap className="h-4 w-4" />}
         />
       </section>
 
-      {/* Section 1: Convergence & ROC */}
+      {/* Section 1: Interactive Convergence & ROC */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card id="convergence-benchmark">
           <CardHeader className="border-b">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>Federated vs Isolated Single-Hospital Convergence</CardTitle>
-              <div className="flex gap-1.5">
+              <CardTitle>Federated vs Isolated Convergence</CardTitle>
+              <div className="flex flex-wrap gap-1.5">
                 {[
                   { id: 'all', label: 'All' },
                   { id: 'aiims-delhi', label: 'AIIMS' },
                   { id: 'apollo-chennai', label: 'Apollo' },
                   { id: 'narayana-blr', label: 'Narayana' },
+                  { id: 'medanta-gurugram', label: 'Medanta' },
                 ].map((btn) => (
                   <Button
                     key={btn.id}
@@ -313,12 +363,46 @@ export default function AnalyticsPage() {
               </div>
             </div>
             <CardDescription>
-              Real held-out test accuracy per round compared against models trained only inside one hospital.
+              {showWhyMetrics
+                ? 'Why it matters: Proves federated collaboration beats any single hospital training alone on its local records.'
+                : 'Hover or tap chart to inspect round-by-round accuracy across federated vs single-center baselines.'}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="h-56 w-full">
-              <svg id="convergence-svg" viewBox="0 0 560 220" width="100%" height="100%" preserveAspectRatio="none">
+          <CardContent className="space-y-3">
+            {/* Live Hover Readout Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2 font-mono text-[11px]">
+              <span className="font-semibold text-foreground">Round R{inspectIdx}</span>
+              <div className="flex flex-wrap gap-3">
+                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                  Global {globalSeries[inspectIdx] ?? 0}%
+                </span>
+                {(selectedBaseline === 'all' || selectedBaseline === 'aiims-delhi') && (
+                  <span className="text-red-500">AIIMS {aiimsSeries[inspectIdx] ?? '—'}%</span>
+                )}
+                {(selectedBaseline === 'all' || selectedBaseline === 'apollo-chennai') && (
+                  <span className="text-sky-500">Apollo {apolloSeries[inspectIdx] ?? '—'}%</span>
+                )}
+                {(selectedBaseline === 'all' || selectedBaseline === 'narayana-blr') && (
+                  <span className="text-amber-500">Narayana {narayanaSeries[inspectIdx] ?? '—'}%</span>
+                )}
+                {(selectedBaseline === 'all' || selectedBaseline === 'medanta-gurugram') && (
+                  <span className="text-violet-500">Medanta {medantaSeries[inspectIdx] ?? '—'}%</span>
+                )}
+              </div>
+            </div>
+
+            <div className="h-56 w-full select-none">
+              <svg
+                id="convergence-svg"
+                viewBox="0 0 560 220"
+                width="100%"
+                height="100%"
+                preserveAspectRatio="none"
+                className="cursor-crosshair"
+                onMouseMove={(e) => handleConvergencePointer(e.clientX, e.currentTarget)}
+                onTouchMove={(e) => e.touches[0] && handleConvergencePointer(e.touches[0].clientX, e.currentTarget)}
+                onMouseLeave={() => setHoveredRound(null)}
+              >
                 {[0, 25, 50, 75, 100].map((tick) => {
                   const y = PAD.t + plotH - (tick / 100) * plotH;
                   return (
@@ -335,6 +419,10 @@ export default function AnalyticsPage() {
                     {r}
                   </text>
                 ))}
+                <line x1={inspectX} y1={PAD.t} x2={inspectX} y2={H - PAD.b} stroke="currentColor" strokeOpacity="0.3" strokeDasharray="3,3" />
+                {(selectedBaseline === 'all' || selectedBaseline === 'medanta-gurugram') && medantaPoints && (
+                  <polyline points={medantaPoints} fill="none" stroke="#8b5cf6" strokeWidth="2" strokeDasharray="3,3" />
+                )}
                 {(selectedBaseline === 'all' || selectedBaseline === 'narayana-blr') && narayanaPoints && (
                   <polyline points={narayanaPoints} fill="none" stroke="#f59e0b" strokeWidth="2" strokeDasharray="3,3" />
                 )}
@@ -347,42 +435,33 @@ export default function AnalyticsPage() {
                 {globalPoints && (
                   <polyline points={globalPoints} fill="none" stroke="#10b981" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
                 )}
+                <circle
+                  cx={inspectX}
+                  cy={toSvgCoords(globalSeries[inspectIdx] ?? 0, inspectIdx).y}
+                  r="5"
+                  fill="#10b981"
+                  stroke="#ffffff"
+                  strokeWidth="2"
+                />
               </svg>
-            </div>
-
-            <div className="flex flex-wrap gap-4 border-t pt-3 text-xs">
-              <span className="flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400">
-                <span className="h-1 w-4 rounded bg-emerald-500" />
-                Federated Global ({analytics.accuracy}%)
-              </span>
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <span className="h-0.5 w-4 bg-red-500" />
-                AIIMS Delhi Only ({(analytics.isolatedBaselines?.['aiims-delhi'] || [0]).slice(-1)[0]}%)
-              </span>
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <span className="h-0.5 w-4 bg-sky-500" />
-                Apollo Chennai Only ({(analytics.isolatedBaselines?.['apollo-chennai'] || [0]).slice(-1)[0]}%)
-              </span>
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <span className="h-0.5 w-4 bg-amber-500" />
-                Narayana BLR Only ({(analytics.isolatedBaselines?.['narayana-blr'] || [0]).slice(-1)[0]}%)
-              </span>
             </div>
           </CardContent>
         </Card>
 
         <Card id="roc-auc">
           <CardHeader className="border-b">
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle>Interactive ROC-AUC Diagnostics Scrubber</CardTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle>Interactive ROC-AUC Scrubber</CardTitle>
               <Badge variant="success">AUC = {analytics.auroc.toFixed(3)}</Badge>
             </div>
             <CardDescription>
-              True ROC curve computed across {analytics.testRecords} real held-out cardiac patients. Slide threshold to update confusion matrix.
+              {showWhyMetrics
+                ? 'Why it matters: Lets doctors trade sensitivity (catching every sick patient) against false alarms in real time.'
+                : `Slide threshold or pick a clinical preset across ${analytics.testRecords} unseen patients.`}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="h-48 w-full">
+            <div className="h-44 w-full">
               <svg id="roc-svg" viewBox="0 0 300 200" width="100%" height="100%" preserveAspectRatio="none">
                 {[20, 60, 100, 140, 180].map((y) => (
                   <line key={y} x1="30" y1={y} x2="270" y2={y} stroke="currentColor" strokeOpacity="0.1" />
@@ -390,6 +469,8 @@ export default function AnalyticsPage() {
                 <line x1="30" y1="20" x2="30" y2="180" stroke="currentColor" strokeOpacity="0.2" />
                 <line x1="30" y1="180" x2="270" y2="20" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.5" strokeDasharray="4,4" />
                 <path d={rocPathD} fill="none" stroke="#10b981" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                <line x1={dotCx.toFixed(1)} y1="180" x2={dotCx.toFixed(1)} y2={dotCy.toFixed(1)} stroke="#10b981" strokeOpacity="0.35" strokeDasharray="3,3" />
+                <line x1="30" y1={dotCy.toFixed(1)} x2={dotCx.toFixed(1)} y2={dotCy.toFixed(1)} stroke="#10b981" strokeOpacity="0.35" strokeDasharray="3,3" />
                 <circle id="roc-operating-dot" cx={dotCx.toFixed(1)} cy={dotCy.toFixed(1)} r="6.5" fill="#ffffff" stroke="#10b981" strokeWidth="2.5" />
                 <text x="30" y="195" fontSize="9" fill="currentColor" opacity="0.55" fontFamily="var(--font-mono)">0.0 (FPR)</text>
                 <text x="250" y="195" fontSize="9" fill="currentColor" opacity="0.55" fontFamily="var(--font-mono)">1.0</text>
@@ -398,13 +479,21 @@ export default function AnalyticsPage() {
             </div>
 
             <div className="space-y-3 rounded-lg border bg-muted/20 p-3.5">
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor="roc-threshold-slider" className="text-xs font-semibold">
-                  Decision Threshold: <span id="roc-thresh-val" className="font-mono">{threshold.toFixed(2)}</span>
+                  Threshold: <span id="roc-thresh-val" className="font-mono">{threshold.toFixed(2)}</span>
                 </label>
-                <div className="flex gap-2">
-                  <Badge variant="success">Sensitivity: <span id="roc-tpr-val">{(tpr * 100).toFixed(1)}%</span></Badge>
-                  <Badge variant="warning">FPR: <span id="roc-fpr-val">{(fpr * 100).toFixed(1)}%</span></Badge>
+                <div className="flex flex-wrap gap-1.5">
+                  {THRESHOLD_PRESETS.map((p) => (
+                    <Button
+                      key={p.value}
+                      variant={Math.abs(threshold - p.value) < 0.01 ? 'default' : 'outline'}
+                      size="xs"
+                      onClick={() => setThreshold(p.value)}
+                    >
+                      {p.label}
+                    </Button>
+                  ))}
                 </div>
               </div>
               <input
@@ -417,55 +506,65 @@ export default function AnalyticsPage() {
                 value={threshold}
                 onChange={(e) => setThreshold(parseFloat(e.target.value))}
               />
+              <div className="flex flex-wrap gap-2 text-[11px]">
+                <Badge variant="success">Sensitivity: <span id="roc-tpr-val">{(tpr * 100).toFixed(1)}%</span></Badge>
+                <Badge variant="info">Precision: {(precision * 100).toFixed(1)}%</Badge>
+                <Badge variant="warning">FPR: <span id="roc-fpr-val">{(fpr * 100).toFixed(1)}%</span></Badge>
+              </div>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Section 2: Confusion Matrix & Non-IID Distribution */}
+      {/* Section 2: Interactive Confusion Matrix & Non-IID Distribution */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card id="clinical-matrix">
           <CardHeader className="border-b">
             <div className="flex items-center justify-between gap-2">
-              <CardTitle>Held-Out Confusion Matrix (CAD Diagnosis)</CardTitle>
+              <CardTitle>Confusion Matrix (Interactive)</CardTitle>
               <Badge variant="info">n = {analytics.testRecords} Test Patients</Badge>
             </div>
             <CardDescription>
-              Actual vs. predicted classification on unseen patients from all 4 UCI hospitals at threshold {threshold.toFixed(2)}.
+              {showWhyMetrics
+                ? 'Why it matters: Shows exact missed CAD cases (bottom-left) vs false alarms (top-right) at your chosen threshold.'
+                : `Click any cell to inspect its clinical meaning at threshold ${threshold.toFixed(2)}.`}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-3">
             <div className="overflow-x-auto" id="confusion-matrix-container">
               <table className="w-full border-collapse text-center text-xs">
                 <thead>
                   <tr>
                     <th className="p-2 text-left text-[11px] font-semibold text-muted-foreground">Actual \ Predicted</th>
                     <th className="p-2 text-[11px] font-semibold text-muted-foreground">Normal (No CAD)</th>
-                    <th className="p-2 text-[11px] font-semibold text-muted-foreground">Coronary Artery Disease</th>
+                    <th className="p-2 text-[11px] font-semibold text-muted-foreground">CAD Positive</th>
                   </tr>
                 </thead>
                 <tbody>
                   {[
-                    { label: 'Actual Normal', row: [tn, fp], diagIdx: 0 },
-                    { label: 'Actual CAD', row: [fn, tp], diagIdx: 1 },
+                    { label: 'Actual Normal', cells: [{ key: 'tn', val: tn }, { key: 'fp', val: fp }], row: [tn, fp], diagIdx: 0 },
+                    { label: 'Actual CAD', cells: [{ key: 'fn', val: fn }, { key: 'tp', val: tp }], row: [fn, tp], diagIdx: 1 },
                   ].map((rObj, rIdx) => {
                     const rowTotal = Math.max(1, rObj.row.reduce((a, b) => a + b, 0));
                     return (
                       <tr key={rIdx} className="border-t">
                         <td className="p-3 text-left text-[11px] font-semibold">{rObj.label}</td>
-                        {rObj.row.map((val, cIdx) => {
+                        {rObj.cells.map((cell, cIdx) => {
                           const isDiagonal = cIdx === rObj.diagIdx;
-                          const pct = ((val / rowTotal) * 100).toFixed(1);
+                          const pct = ((cell.val / rowTotal) * 100).toFixed(1);
+                          const isSelected = hoveredCell === cell.key;
                           return (
                             <td
-                              key={cIdx}
-                              className={`p-3 font-mono ${
+                              key={cell.key}
+                              onClick={() => setHoveredCell(isSelected ? null : cell.key)}
+                              onMouseEnter={() => setHoveredCell(cell.key)}
+                              className={`cursor-pointer p-3 font-mono transition-all ${
                                 isDiagonal
                                   ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold'
                                   : 'bg-amber-500/10 text-muted-foreground'
-                              }`}
+                              } ${isSelected ? 'ring-2 ring-inset ring-foreground/50' : ''}`}
                             >
-                              <div className="text-base">{val}</div>
+                              <div className="text-base">{cell.val}</div>
                               <div className="text-[10px] opacity-75">{pct}%</div>
                             </td>
                           );
@@ -476,13 +575,16 @@ export default function AnalyticsPage() {
                 </tbody>
               </table>
             </div>
+            <div className="rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+              {hoveredCell ? cellExplanations[hoveredCell] : 'Hover or tap any matrix cell to inspect clinical impact.'}
+            </div>
           </CardContent>
         </Card>
 
         <Card id="data-skew">
           <CardHeader className="border-b">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>Real Non-IID Hospital Cohort Skew</CardTitle>
+              <CardTitle>Non-IID Hospital Cohort Skew</CardTitle>
               <div className="flex flex-wrap gap-1.5">
                 {['all', 'North India', 'South India', 'NCR / North India'].map((reg) => (
                   <Button
@@ -497,12 +599,14 @@ export default function AnalyticsPage() {
               </div>
             </div>
             <CardDescription>
-              Actual Normal vs. CAD positive prevalence across the 4 Indian ABDM HFR cardiac institutions.
+              {showWhyMetrics
+                ? 'Why it matters: Hospitals see very different Normal vs CAD ratios; click a row to compare its solo curve.'
+                : 'Click any hospital row to highlight its isolated baseline on the Convergence chart.'}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3" id="heterogeneity-heatmap">
+          <CardContent className="space-y-2.5" id="heterogeneity-heatmap">
             <div className="grid grid-cols-4 gap-2 border-b pb-2 text-[11px] font-semibold text-muted-foreground">
-              <div className="col-span-2">Hospital</div>
+              <div className="col-span-2">Hospital (Click to Focus)</div>
               <div className="text-center">Normal</div>
               <div className="text-center">CAD Positive</div>
             </div>
@@ -510,10 +614,18 @@ export default function AnalyticsPage() {
               {filteredHospitals.map((hosp) => {
                 const normPct = Math.round((hosp.normal / Math.max(1, hosp.total)) * 100);
                 const cadPct = Math.round((hosp.cad / Math.max(1, hosp.total)) * 100);
+                const isFocused = selectedBaseline === hosp.id;
                 return (
-                  <div key={hosp.id} className="grid grid-cols-4 items-center gap-2 text-xs">
+                  <button
+                    key={hosp.id}
+                    type="button"
+                    onClick={() => setSelectedBaseline(isFocused ? 'all' : hosp.id)}
+                    className={`grid w-full grid-cols-4 items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors cursor-pointer ${
+                      isFocused ? 'border-primary bg-primary/5' : 'border-transparent hover:bg-muted/40'
+                    }`}
+                  >
                     <div className="col-span-2 truncate pr-1 font-medium" title={`${hosp.name} (${hosp.total} records)`}>
-                      {hosp.name} <span className="font-mono text-[10px] text-muted-foreground">({hosp.total})</span>
+                      {hosp.name} <span className="font-mono text-[10px] text-muted-foreground">({hosp.acc}%)</span>
                     </div>
                     <div className="rounded border bg-muted/40 py-1 text-center font-mono text-[11px] font-semibold">
                       {hosp.normal} ({normPct}%)
@@ -521,7 +633,7 @@ export default function AnalyticsPage() {
                     <div className={`rounded py-1 text-center font-mono text-[11px] font-semibold ${cadPct >= 60 ? 'bg-primary text-primary-foreground' : 'border bg-muted text-foreground'}`}>
                       {hosp.cad} ({cadPct}%)
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -529,7 +641,7 @@ export default function AnalyticsPage() {
         </Card>
       </div>
 
-      {/* Regional Fairness & Inter-Hospital Equity (inspired by federated-healthcare-ai fairness module) */}
+      {/* Regional Fairness & Inter-Hospital Equity */}
       {analytics.fairness && (
         <Card>
           <CardHeader className="border-b">
@@ -537,7 +649,9 @@ export default function AnalyticsPage() {
               <div>
                 <CardTitle>Regional Fairness &amp; Inter-Hospital Equity</CardTitle>
                 <CardDescription>
-                  Demographic parity &amp; accuracy disparity across North India, South India, and NCR HFR centers.
+                  {showWhyMetrics
+                    ? 'Why it matters: Ensures accuracy does not drop sharply for smaller hospitals or specific Indian regions.'
+                    : 'Demographic parity & accuracy disparity across North India, South India, and NCR HFR centers.'}
                 </CardDescription>
               </div>
               <Badge variant={analytics.fairness.fairnessStatus === 'Equitable' ? 'success' : 'warning'}>

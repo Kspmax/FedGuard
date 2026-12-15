@@ -18,7 +18,7 @@ DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "cardiac"
 DEFAULT_FL_CONFIG: Dict = {
     "strategy": "FedAvg",
     "lr": 0.03,
-    "epochs": 4,
+    "epochs": 2,
     "batchSize": 24,
     "epsilonBudget": 8.0,
     "l2Clip": 1.5,

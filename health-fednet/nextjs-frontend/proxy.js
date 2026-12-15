@@ -3,10 +3,15 @@ import { NextResponse } from 'next/server';
 export function proxy(request) {
   const { pathname } = request.nextUrl;
   const roleCookie = request.cookies.get('hfn_role')?.value;
+  const hasSession = Boolean(request.cookies.get('hfn_session')?.value);
 
-  // Enforce Doctor vs Organization boundary when a role cookie is present
-  if (pathname.startsWith('/admin') && roleCookie === 'doctor') {
-    return NextResponse.redirect(new URL('/dashboard', request.url));
+  if (pathname.startsWith('/admin')) {
+    if (!hasSession) {
+      return NextResponse.redirect(new URL('/login?role=organization', request.url));
+    }
+    if (roleCookie === 'doctor') {
+      return NextResponse.redirect(new URL('/dashboard', request.url));
+    }
   }
 
   const response = NextResponse.next();

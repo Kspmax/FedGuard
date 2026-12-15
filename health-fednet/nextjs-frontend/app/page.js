@@ -11,6 +11,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
+import { HowToRunButton } from '@/components/HowToRunModal';
 import { buttonVariants } from '@/components/ui/Button';
 import { StatTile } from '@/components/ui/StatTile';
 
@@ -121,6 +122,7 @@ export default function FedGuardHomePage() {
           </nav>
 
           <div className="flex items-center gap-2">
+            <HowToRunButton size="sm" variant="ghost" />
             <ThemeToggle />
             <Link href="/login" className={buttonVariants({ variant: 'default', size: 'sm' })}>
               Sign In

@@ -1,61 +1,91 @@
-# HealthFedNet – Privacy-Preserving Federated Learning Platform
+# FedGuard — Privacy-Preserving Federated Cardiac AI
 
-HealthFedNet enables hospitals to collaboratively train shared healthcare AI models without exchanging or centralizing raw patient electronic health records. Built with **Flower**, **PyTorch**, **Opacus (Differential Privacy)**, **TenSEAL (CKKS Homomorphic Encryption)**, and Next.js.
+**FedGuard** (HealthFedNet India) enables four Indian cardiac hospitals (**AIIMS New Delhi**, **Apollo Hospitals Chennai**, **Narayana Health Bengaluru**, and **Medanta Gurugram**; 920 total cardiac records) to collaboratively train a Coronary Artery Disease (CAD) prediction model without sharing raw patient data.
 
-Designed with the **DPDP Act 2023** and **Rules 2025** in mind.
-
----
-
-## Key Architectural Pillars
-
-1. **Decentralized Hospital Enclaves**: Patient electronic health records never leave hospital boundaries. Only gradient updates ($\Delta W$) are transmitted.
-2. **Differential Privacy**: Enforced via Opacus Rényi Differential Privacy (RDP). Each training round debits against a strict epsilon budget ($\epsilon \le 4.0$).
-3. **Homomorphic Encryption**: Encrypted model aggregation using TenSEAL CKKS ensures the aggregator computes weighted sums over ciphertext without ever viewing raw weights.
-4. **Adaptive Node Weighting**: Compensates for non-IID patient cohort distributions across hospitals using Dirichlet partitioning ($\alpha = 0.5$) and data quality weighting.
-5. **Immutable Audit Trail**: Forward SHA-256 cryptographic hash chains record all federation events, ethics approvals, and model releases.
-6. **Strict Governance & Separation of Duties**: Role-based access control (FA, DPO, NO, CR, AU). Run proposers cannot approve their own training clearance.
+- **Live Web App:** https://healthfednet-india.vercel.app
 
 ---
 
-## Web Application Pages & Routes
+## How to Run Locally (2 Steps, No Python Required)
 
-### Public Pages
-- **Home / Landing Page** (`/`): Architectural overview, feature cards, workflow pipeline, and technology stack.
-- **ILPD Dataset Exploration** (`/dataset`): Clinical feature dictionary, cohort statistics (N=583), Dirichlet non-IID hospital partition charts, and anonymized sample browser.
-- **Privacy Policy** (`/privacy`): Data minimization disclosure aligned with DPDP Act 2023 / Rules 2025.
-- **Cookie Policy** (`/cookies`): Strict inventory of Supabase session tokens and theme preferences.
-- **Authentication & MFA** (`/auth/login`): Role selection, credential sign-in, and TOTP authenticator prompt.
-- **Password Reset** (`/auth/reset`): Security-hardened reset workflow.
+**Prerequisites:** Node.js 18+ and npm.
 
-### Protected Governance & App Pages
-- **Dashboard** (`/dashboard`): Real-time federation overview, node quorum, accuracy/loss convergence curves, and epsilon budget gauge.
-- **Hospital Nodes** (`/nodes`): Enclave status (Tata Memorial, AIIMS Delhi, Apollo Chennai, Fortis Gurugram), mTLS v1.3 cert fingerprints, and heartbeat broadcaster.
-- **Federation Runs** (`/runs`): Proposed, active, and completed federated training runs with purpose validation and DPO approval gate.
-- **Run Details** (`/runs/[id]`): Round-by-round convergence charts, enclave contribution weights, and block hash chain verification.
-- **Audit Log** (`/audit`): Tamper-evident forward hash chain inspector with interactive SHA-256 integrity check and JSON export.
-- **My Account** (`/account`): TOTP MFA enrolment, hospital enclave public keys, and session timeout controls.
-
----
-
-## Quickstart & Local Development
-
-### Prerequisites
-- Node.js 18+ / 20+
-- npm
-
-### Installation & Run
-
+### 1. Install Dependencies (first time only)
+From the repository root (`FedGuard/`):
 ```bash
-cd nextjs-frontend
-npm install
-npm run dev
+npm run install:frontend
 ```
 
-Visit [http://localhost:3000](http://localhost:3000) in your browser.
+### 2. Start the App
+```bash
+npm run dev
+```
+Open **http://localhost:3000** in your browser.
 
-### Production Build
+### 3. Stop the App
+Press **`Ctrl + C`** in the terminal where `npm run dev` is running.
+
+*(For a local production build: run `npm run build` then `npm run start`.)*
+
+---
+
+## How to Start, Pause, Stop & Reset FL Training in the UI
+
+By default, the app boots with **5 pre-trained rounds** (`80%` accuracy, `0.855` AUROC) so charts and predictions work immediately.
+
+1. Open **`/login`** (or click **Sign In**).
+2. Click **`Quick fill: Organization`** at the bottom of the card, then click **Sign In**.
+   - *Note:* Signing in as **Doctor** shows the clinical **CAD Screener** and hides FL training controls by design (role separation).
+3. Go to **`/dashboard`** (under **Training Control → FL Controls**) or **`/admin`**:
+   - **`+1 Round` / `+5 Rounds`**: Run new federated training rounds across the 4 hospitals.
+   - **`Pause` / `Resume`**: Pause or resume federated round execution.
+   - **`Stop`**: Halt training manually (`Reset to Round 0` clears and restarts).
+   - **`Reset to Round 0`**: Reset weights, epsilon budget, and round counter back to Round 0.
+
+---
+
+## Optional: Run the Python FastAPI + Flower Backend
+
+The Next.js app includes a built-in Node FL engine so it runs standalone out of the box. If you also want to run the modular Python backend (`PyTorch`, `Flower`, `Opacus`, `TenSEAL CKKS`):
 
 ```bash
-npm run build
-npm start
+cd health-fednet
+pip install -r backend/requirements.txt
+uvicorn backend.api.main:app --reload --port 8000
+```
+
+- Set `NEXT_PUBLIC_BACKEND_URL=http://127.0.0.1:8000` in `health-fednet/nextjs-frontend/.env.local` so Next.js routes proxy to FastAPI.
+- **Stop FastAPI:** Press **`Ctrl + C`** in that terminal.
+- **Run Python verification test:**
+  ```bash
+  cd health-fednet
+  python -m backend.tests.verify_fl_pipeline
+  ```
+
+---
+
+## Optional: Supabase Database Persistence
+
+To persist FL training state (`fl_runtime_state`), hospital nodes, and audit logs across serverless restarts:
+1. Run `health-fednet/nextjs-frontend/supabase_schema.sql` in your Supabase SQL Editor.
+2. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to `health-fednet/nextjs-frontend/.env.local` (or Vercel Environment Variables).
+
+---
+
+## Project Structure
+
+```text
+├── package.json                       # Root script runner (dev, build, start)
+└── health-fednet/
+    ├── data/cardiac/                  # 4 cardiac cohorts (920 total records)
+    ├── backend/                       # Modular Python FL control plane (FastAPI)
+    │   ├── config/                    # Consortium & ABDM HFR node settings
+    │   ├── core/                      # Coordinator, edge client, FedAvg/FedProx/SCAFFOLD
+    │   ├── privacy/                   # DP-SGD clipping, RDP accountant, TenSEAL CKKS
+    │   ├── security/                  # Byzantine filter, SHA-256 commitments & audit chain
+    │   ├── fairness/                  # Regional parity & inter-hospital equity metrics
+    │   ├── monitoring/                # Convergence & privacy budget telemetry
+    │   ├── data/                      # HL7 FHIR R4 & cohort loader
+    │   └── api/                       # FastAPI REST endpoints
+    └── nextjs-frontend/               # Next.js 16 web portal & serverless FL API
 ```

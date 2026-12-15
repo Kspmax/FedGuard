@@ -36,6 +36,7 @@ import {
 } from '../../lib/supabase';
 import { SAMPLE_CARDIAC_PATIENTS } from '../../lib/fhir';
 import { AppShell } from '@/components/ui/AppShell';
+import { HowToRunButton } from '@/components/HowToRunModal';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { StatTile } from '@/components/ui/StatTile';
 import { Badge } from '@/components/ui/Badge';
@@ -416,6 +417,7 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
 
   const topbarActions = (
     <>
+      <HowToRunButton size="sm" variant="outline" />
       <Badge variant={isStopped ? 'danger' : isPaused ? 'warning' : 'success'} id="system-status">
         <span className={`h-1.5 w-1.5 rounded-full ${isStopped ? 'bg-red-500' : isPaused ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'}`} />
         <span id="status-text">
@@ -769,6 +771,14 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
                       indicatorClassName={screenerResult.cadProbabilityPct >= 50 ? 'bg-amber-500' : 'bg-emerald-500'}
                     />
                   </div>
+                )}
+                {!isOrg && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Training Start/Pause/Stop controls require{' '}
+                    <Link href="/login?role=organization" className="underline hover:text-foreground">
+                      Organization sign-in
+                    </Link>.
+                  </p>
                 )}
               </div>
             )}

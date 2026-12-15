@@ -56,9 +56,10 @@ export function AppShell({
       </div>
 
       <ScrollArea className="flex-1">
-        <nav className="space-y-5 p-3" aria-label="Primary navigation">
-          {navSections.map((section) => (
+        <nav className="space-y-4 p-3" aria-label="Primary navigation">
+          {navSections.map((section, sIdx) => (
             <div key={section.label} className="space-y-1">
+              {sIdx > 0 && <div className="clinical-divider-subtle mb-3" aria-hidden="true" />}
               <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 {section.label}
               </div>
@@ -185,6 +186,7 @@ export function AppShell({
               <ThemeToggle />
             </div>
           </div>
+          <div className="clinical-divider" aria-hidden="true" />
         </header>
 
         <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 p-4 sm:p-6" id="main-content">

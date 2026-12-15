@@ -57,6 +57,7 @@ export default function CookiePolicyPage() {
             </Link>
           </div>
         </div>
+        <div className="clinical-divider" aria-hidden="true" />
       </header>
 
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 py-8 sm:px-6 lg:grid-cols-4">
@@ -92,6 +93,8 @@ export default function CookiePolicyPage() {
               </p>
             </CardContent>
           </Card>
+
+          <div className="clinical-divider" aria-hidden="true" />
 
           <Section id="overview" title="1. Overview">
             <p>

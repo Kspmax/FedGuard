@@ -10,6 +10,7 @@ import ThemeToggle from '@/components/ThemeToggle';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 
 const PRECONFIGURED_USERS = {
   doctor: {
@@ -193,6 +194,7 @@ export default function LoginPage() {
             <ThemeToggle />
           </div>
         </div>
+        <div className="clinical-divider" aria-hidden="true" />
       </header>
 
       <main className="mx-auto flex max-w-sm flex-col justify-center px-4 py-10 sm:py-16">
@@ -207,28 +209,21 @@ export default function LoginPage() {
           </CardHeader>
 
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-1.5 rounded-lg border bg-muted/40 p-1" role="tablist">
-              <Button
-                variant={authMode === 'signin' ? 'default' : 'ghost'}
-                size="sm"
-                onClick={() => {
-                  setAuthMode('signin');
-                  setAuthMsg(null);
-                }}
-              >
-                Sign In
-              </Button>
-              <Button
-                variant={authMode === 'signup' ? 'default' : 'ghost'}
-                size="sm"
-                onClick={() => {
-                  setAuthMode('signup');
-                  setAuthMsg(null);
-                }}
-              >
-                Sign Up
-              </Button>
-            </div>
+            <SegmentedTabs
+              layoutId="login-auth-mode"
+              fullWidth
+              size="sm"
+              ariaLabel="Authentication mode"
+              value={authMode}
+              onChange={(mode) => {
+                setAuthMode(mode);
+                setAuthMsg(null);
+              }}
+              items={[
+                { value: 'signin', label: 'Sign In' },
+                { value: 'signup', label: 'Sign Up' },
+              ]}
+            />
 
             {authMsg && (
               <div
@@ -247,23 +242,19 @@ export default function LoginPage() {
               <form onSubmit={handleSignIn} className="space-y-4" noValidate>
                 <div className="space-y-1.5">
                   <span className="block text-[11px] font-medium text-muted-foreground">Account Role</span>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {Object.entries(PRECONFIGURED_USERS).map(([key, u]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        id={`role-${key}`}
-                        onClick={() => handleRoleSelect(key)}
-                        className={`rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                          selectedRole === key
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'bg-muted/20 text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-                        }`}
-                      >
-                        {u.label}
-                      </button>
-                    ))}
-                  </div>
+                  <SegmentedTabs
+                    layoutId="login-signin-role"
+                    fullWidth
+                    size="sm"
+                    ariaLabel="Sign in role"
+                    value={selectedRole}
+                    onChange={handleRoleSelect}
+                    items={Object.entries(PRECONFIGURED_USERS).map(([key, u]) => ({
+                      value: key,
+                      id: `role-${key}`,
+                      label: u.label,
+                    }))}
+                  />
                 </div>
 
                 <div className="space-y-1.5">
@@ -312,25 +303,18 @@ export default function LoginPage() {
               </form>
             ) : (
               <form onSubmit={handleSignUp} className="space-y-3.5" noValidate>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { key: 'doctor', title: 'Doctor' },
-                    { key: 'organization', title: 'Organization' },
-                  ].map((r) => (
-                    <button
-                      key={r.key}
-                      type="button"
-                      onClick={() => setSignUpRole(r.key)}
-                      className={`rounded-lg border px-3 py-2 text-center text-xs font-medium transition-colors cursor-pointer ${
-                        signUpRole === r.key
-                          ? 'bg-primary text-primary-foreground border-primary'
-                          : 'bg-muted/20 text-foreground hover:bg-muted/50'
-                      }`}
-                    >
-                      {r.title}
-                    </button>
-                  ))}
-                </div>
+                <SegmentedTabs
+                  layoutId="login-signup-role"
+                  fullWidth
+                  size="sm"
+                  ariaLabel="Registration role"
+                  value={signUpRole}
+                  onChange={setSignUpRole}
+                  items={[
+                    { value: 'doctor', label: 'Doctor' },
+                    { value: 'organization', label: 'Organization' },
+                  ]}
+                />
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium" htmlFor="signup-name">
@@ -404,6 +388,7 @@ export default function LoginPage() {
               </form>
             )}
 
+            <div className="clinical-divider-subtle pt-0" aria-hidden="true" />
             <p className="pt-1 text-center text-xs text-muted-foreground">
               <Link href="/cookies" className="hover:text-foreground">
                 Privacy

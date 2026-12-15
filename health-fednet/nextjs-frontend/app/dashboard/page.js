@@ -49,6 +49,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button, buttonVariants } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Progress } from '@/components/ui/Progress';
+import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import { Modal } from '@/components/ui/Modal';
 
@@ -692,6 +693,7 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
       )}
 
       {/* KPI Row */}
+      <div className="clinical-divider" aria-hidden="true" />
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Key performance indicators">
         <StatTile
           id="kpi-accuracy"
@@ -846,22 +848,18 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
             </div>
 
             {isOrg && (
-              <div className="grid grid-cols-2 gap-1.5 rounded-lg border bg-muted/30 p-1">
-                <Button
-                  variant={controlTab === 'controls' ? 'default' : 'ghost'}
-                  size="xs"
-                  onClick={() => setControlTab('controls')}
-                >
-                  FL Controls
-                </Button>
-                <Button
-                  variant={controlTab === 'screener' ? 'default' : 'ghost'}
-                  size="xs"
-                  onClick={() => setControlTab('screener')}
-                >
-                  CAD Screener
-                </Button>
-              </div>
+              <SegmentedTabs
+                layoutId="dashboard-control-tab"
+                fullWidth
+                size="xs"
+                ariaLabel="Training control mode"
+                value={controlTab}
+                onChange={setControlTab}
+                items={[
+                  { value: 'controls', label: 'FL Controls' },
+                  { value: 'screener', label: 'CAD Screener' },
+                ]}
+              />
             )}
 
             {isOrg && controlTab === 'controls' ? (
@@ -1049,18 +1047,17 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
                 <CardTitle>Hospital Node Fleet</CardTitle>
                 <Badge variant="success">{nodes.filter((n) => n.state !== 'quarantined').length} Active</Badge>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {['all', 'training', 'done', 'waiting'].map((f) => (
-                  <Button
-                    key={f}
-                    variant={nodeFilter === f ? 'default' : 'outline'}
-                    size="xs"
-                    onClick={() => setNodeFilter(f)}
-                  >
-                    {f.charAt(0).toUpperCase() + f.slice(1)}
-                  </Button>
-                ))}
-              </div>
+              <SegmentedTabs
+                layoutId="dashboard-node-filter"
+                size="xs"
+                ariaLabel="Filter hospital nodes"
+                value={nodeFilter}
+                onChange={setNodeFilter}
+                items={['all', 'training', 'done', 'waiting'].map((f) => ({
+                  value: f,
+                  label: f.charAt(0).toUpperCase() + f.slice(1),
+                }))}
+              />
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -1268,18 +1265,17 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
                 <CardTitle>Live Training Log</CardTitle>
                 <Badge variant="success">● Hash-Chained</Badge>
               </div>
-              <div className="flex flex-wrap gap-1">
-                {['all', 'OK', 'INFO', 'WARN'].map((lvl) => (
-                  <Button
-                    key={lvl}
-                    variant={logFilter === lvl ? 'default' : 'outline'}
-                    size="xs"
-                    onClick={() => setLogFilter(lvl)}
-                  >
-                    {lvl === 'all' ? 'All' : lvl}
-                  </Button>
-                ))}
-              </div>
+              <SegmentedTabs
+                layoutId="dashboard-log-filter"
+                size="xs"
+                ariaLabel="Filter audit logs"
+                value={logFilter}
+                onChange={setLogFilter}
+                items={['all', 'OK', 'INFO', 'WARN'].map((lvl) => ({
+                  value: lvl,
+                  label: lvl === 'all' ? 'All' : lvl,
+                }))}
+              />
             </div>
           </CardHeader>
           <CardContent>

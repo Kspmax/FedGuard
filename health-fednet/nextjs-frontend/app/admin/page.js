@@ -51,6 +51,7 @@ import { Button, buttonVariants } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Switch } from '@/components/ui/Switch';
 import { Progress } from '@/components/ui/Progress';
+import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
 import { Modal } from '@/components/ui/Modal';
 
@@ -658,6 +659,7 @@ export default function AdminPage() {
         </div>
       </div>
 
+      <div className="clinical-divider" aria-hidden="true" />
       {/* KPI Grid */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Admin KPI overview">
         <StatTile
@@ -754,6 +756,7 @@ export default function AdminPage() {
         </CardContent>
       </Card>
 
+      <div className="clinical-divider" aria-hidden="true" />
       {/* Hyperparameters */}
       <Card id="hyperparameters">
           <CardHeader className="border-b">
@@ -767,23 +770,34 @@ export default function AdminPage() {
             <CardDescription>
               Start with a recommended preset or fine-tune how hospitals collaborate, then click Save &amp; Broadcast.
             </CardDescription>
-            <div className="flex flex-wrap gap-1.5 pt-2">
-              {[
-                { label: 'Strict Privacy (ε=4)', hint: 'Safest DP audit limit', strategy: 'FedAvg', lr: 0.01, epochs: 2, batchSize: 24, epsilonBudget: 4.0, l2Clip: 1.0 },
-                { label: 'Balanced · Recommended (ε=8)', hint: 'Best accuracy & privacy balance', strategy: 'FedProx', lr: 0.015, epochs: 2, batchSize: 24, epsilonBudget: 8.0, l2Clip: 1.5 },
-                { label: 'Fast Accuracy (ε=12)', hint: 'Faster convergence across rounds', strategy: 'Scaffold', lr: 0.03, epochs: 3, batchSize: 32, epsilonBudget: 12.0, l2Clip: 2.0 },
-              ].map((preset) => (
-                <Button
-                  key={preset.label}
-                  type="button"
-                  variant={Math.abs(epsilonBudget - preset.epsilonBudget) < 0.05 ? 'default' : 'outline'}
-                  size="xs"
-                  title={preset.hint}
-                  onClick={() => applyGovernancePreset(preset)}
-                >
-                  {preset.label}
-                </Button>
-              ))}
+            <div className="pt-2">
+              <SegmentedTabs
+                layoutId="admin-preset-tabs"
+                size="xs"
+                ariaLabel="Governance hyperparameter presets"
+                value={String(epsilonBudget)}
+                onChange={(_, item) => item?.preset && applyGovernancePreset(item.preset)}
+                items={[
+                  {
+                    value: '4',
+                    label: 'Strict Privacy (ε=4)',
+                    title: 'Safest DP audit limit',
+                    preset: { label: 'Strict Privacy (ε=4)', strategy: 'FedAvg', lr: 0.01, epochs: 2, batchSize: 24, epsilonBudget: 4.0, l2Clip: 1.0 },
+                  },
+                  {
+                    value: '8',
+                    label: 'Balanced · Recommended (ε=8)',
+                    title: 'Best accuracy & privacy balance',
+                    preset: { label: 'Balanced · Recommended (ε=8)', strategy: 'FedProx', lr: 0.015, epochs: 2, batchSize: 24, epsilonBudget: 8.0, l2Clip: 1.5 },
+                  },
+                  {
+                    value: '12',
+                    label: 'Fast Accuracy (ε=12)',
+                    title: 'Faster convergence across rounds',
+                    preset: { label: 'Fast Accuracy (ε=12)', strategy: 'Scaffold', lr: 0.03, epochs: 3, batchSize: 32, epsilonBudget: 12.0, l2Clip: 2.0 },
+                  },
+                ]}
+              />
             </div>
           </CardHeader>
 
@@ -914,6 +928,7 @@ export default function AdminPage() {
           </CardContent>
         </Card>
 
+      <div className="clinical-divider" aria-hidden="true" />
       {/* Active Fleet & Security Engine */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card id="fleet-card" className="xl:col-span-2">

@@ -15,6 +15,7 @@ import { HowToRunButton } from '@/components/HowToRunModal';
 import { LiveSyncBadge } from '@/components/LiveSyncBadge';
 import { useLiveSync } from '@/lib/useLiveSync';
 import { buttonVariants } from '@/components/ui/Button';
+import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { StatTile } from '@/components/ui/StatTile';
 
 function LogoMark() {
@@ -169,16 +170,18 @@ export default function FedGuardHomePage() {
             </Link>
           </div>
         </div>
+        <div className="clinical-divider" aria-hidden="true" />
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-12 px-4 py-8 sm:px-6 sm:py-12">
+      <main className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:px-6 sm:py-12">
         {/* Theme-Matched 2-Column Clinical Hero */}
         <section
           id="hero-section"
           aria-labelledby="hero-heading"
           className="relative overflow-hidden rounded-2xl border bg-muted/25 p-6 sm:p-10"
         >
-          <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
+          <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-sky-500/12 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-emerald-500/8 blur-3xl" />
           <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
             {/* Left: Clear Clinical Value Prop */}
             <div className="space-y-5 lg:col-span-7">
@@ -249,25 +252,20 @@ export default function FedGuardHomePage() {
               </div>
 
               {/* Interactive 4-Step Plain-English Protocol */}
-              <div className="space-y-2 pt-1">
-                <div className="grid grid-cols-4 gap-1.5" role="tablist" aria-label="How FedGuard works">
-                  {PROTOCOL_STEPS.map((step, idx) => (
-                    <button
-                      key={step.num}
-                      type="button"
-                      role="tab"
-                      aria-selected={activeStep === idx}
-                      onClick={() => setActiveStep(idx)}
-                      className={`rounded-md border px-2 py-1.5 text-center font-mono text-[11px] font-medium transition-colors cursor-pointer ${
-                        activeStep === idx
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'bg-background text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      {step.num}
-                    </button>
-                  ))}
-                </div>
+              <div className="space-y-2.5 pt-1">
+                <SegmentedTabs
+                  layoutId="home-protocol-tabs"
+                  fullWidth
+                  size="xs"
+                  ariaLabel="How FedGuard works"
+                  value={String(activeStep)}
+                  onChange={(v) => setActiveStep(Number(v))}
+                  items={PROTOCOL_STEPS.map((step, idx) => ({
+                    value: String(idx),
+                    label: step.num,
+                    title: step.label,
+                  }))}
+                />
                 <p className="min-h-[3.2rem] text-xs leading-relaxed text-muted-foreground">
                   <strong className="text-foreground">{PROTOCOL_STEPS[activeStep].label}:</strong>{' '}
                   {PROTOCOL_STEPS[activeStep].summary}
@@ -276,6 +274,8 @@ export default function FedGuardHomePage() {
             </div>
           </div>
         </section>
+
+        <div className="clinical-divider" aria-hidden="true" />
 
         {/* 3 Clean Privacy Pillars (No Badge Clutter) */}
         <section className="grid grid-cols-1 gap-6 md:grid-cols-3" aria-label="Privacy architecture">
@@ -303,6 +303,8 @@ export default function FedGuardHomePage() {
             </p>
           </div>
         </section>
+
+        <div className="clinical-divider" aria-hidden="true" />
 
         {/* Live Telemetry & Connected Indian Hospitals (Unified Clean Layout) */}
         <section id="network-section" className="space-y-5" aria-labelledby="network-heading">
@@ -399,7 +401,8 @@ export default function FedGuardHomePage() {
         </section>
       </main>
 
-      <footer className="border-t bg-muted/20 py-6" role="contentinfo">
+      <div className="clinical-divider" aria-hidden="true" />
+      <footer className="bg-muted/20 py-6" role="contentinfo">
         <div className="mx-auto flex max-w-6xl flex-col justify-between gap-3 px-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:px-6">
           <span>FedGuard · Privacy-Preserving Cardiac AI (DPDP Act 2023 &amp; ABDM HFR)</span>
           <div className="flex items-center gap-4">

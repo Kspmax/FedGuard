@@ -26,6 +26,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { StatTile } from '@/components/ui/StatTile';
 import { Badge } from '@/components/ui/Badge';
 import { Button, buttonVariants } from '@/components/ui/Button';
+import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
 
 const THRESHOLD_PRESETS = [
@@ -390,6 +391,7 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
+      <div className="clinical-divider" aria-hidden="true" />
       {/* KPI Row */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Clinical Metrics Overview">
         <StatTile
@@ -428,24 +430,20 @@ export default function AnalyticsPage() {
           <CardHeader className="border-b">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle>Federated vs Isolated Convergence</CardTitle>
-              <div className="flex flex-wrap gap-1.5">
-                {[
-                  { id: 'all', label: 'All' },
-                  { id: 'aiims-delhi', label: 'AIIMS' },
-                  { id: 'apollo-chennai', label: 'Apollo' },
-                  { id: 'narayana-blr', label: 'Narayana' },
-                  { id: 'medanta-gurugram', label: 'Medanta' },
-                ].map((btn) => (
-                  <Button
-                    key={btn.id}
-                    variant={selectedBaseline === btn.id ? 'default' : 'outline'}
-                    size="xs"
-                    onClick={() => setSelectedBaseline(btn.id)}
-                  >
-                    {btn.label}
-                  </Button>
-                ))}
-              </div>
+              <SegmentedTabs
+                layoutId="analytics-baseline-tabs"
+                size="xs"
+                ariaLabel="Select hospital baseline"
+                value={selectedBaseline}
+                onChange={setSelectedBaseline}
+                items={[
+                  { value: 'all', label: 'All' },
+                  { value: 'aiims-delhi', label: 'AIIMS' },
+                  { value: 'apollo-chennai', label: 'Apollo' },
+                  { value: 'narayana-blr', label: 'Narayana' },
+                  { value: 'medanta-gurugram', label: 'Medanta' },
+                ]}
+              />
             </div>
             <CardDescription>
               {showWhyMetrics
@@ -568,26 +566,27 @@ export default function AnalyticsPage() {
                 <label htmlFor="roc-threshold-slider" className="text-xs font-semibold">
                   Threshold: <span id="roc-thresh-val" className="font-mono">{threshold.toFixed(2)}</span>
                 </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {THRESHOLD_PRESETS.map((p) => (
-                    <Button
-                      key={p.value}
-                      variant={Math.abs(threshold - p.value) < 0.01 ? 'default' : 'outline'}
-                      size="xs"
-                      onClick={() => setThreshold(p.value)}
-                    >
-                      {p.label}
-                    </Button>
-                  ))}
-                  <Button
-                    variant={Math.abs(threshold - optimalThresh) < 0.01 ? 'default' : 'secondary'}
-                    size="xs"
-                    onClick={() => setThreshold(optimalThresh)}
-                    title="Maximize Youden's J (Sensitivity + Specificity - 1)"
-                  >
-                    Optimal J ({optimalThresh.toFixed(2)})
-                  </Button>
-                </div>
+                <SegmentedTabs
+                  layoutId="analytics-roc-presets"
+                  size="xs"
+                  ariaLabel="ROC threshold presets"
+                  value={
+                    THRESHOLD_PRESETS.find((p) => Math.abs(threshold - p.value) < 0.01)?.value?.toFixed(2) ??
+                    (Math.abs(threshold - optimalThresh) < 0.01 ? 'optimal' : '')
+                  }
+                  onChange={(val) => setThreshold(val === 'optimal' ? optimalThresh : parseFloat(val))}
+                  items={[
+                    ...THRESHOLD_PRESETS.map((p) => ({
+                      value: p.value.toFixed(2),
+                      label: p.label,
+                    })),
+                    {
+                      value: 'optimal',
+                      label: `Optimal J (${optimalThresh.toFixed(2)})`,
+                      title: "Maximize Youden's J (Sensitivity + Specificity - 1)",
+                    },
+                  ]}
+                />
               </div>
               <input
                 type="range"
@@ -611,6 +610,7 @@ export default function AnalyticsPage() {
         </Card>
       </div>
 
+      <div className="clinical-divider" aria-hidden="true" />
       {/* Section 2: Interactive Confusion Matrix & Non-IID Distribution */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card id="clinical-matrix">
@@ -680,18 +680,17 @@ export default function AnalyticsPage() {
           <CardHeader className="border-b">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle>Non-IID Hospital Cohort Skew</CardTitle>
-              <div className="flex flex-wrap gap-1.5">
-                {['all', 'North India', 'South India', 'NCR / North India'].map((reg) => (
-                  <Button
-                    key={reg}
-                    variant={selectedRegion === reg ? 'default' : 'outline'}
-                    size="xs"
-                    onClick={() => setSelectedRegion(reg)}
-                  >
-                    {reg === 'all' ? 'All Regions' : reg}
-                  </Button>
-                ))}
-              </div>
+              <SegmentedTabs
+                layoutId="analytics-region-tabs"
+                size="xs"
+                ariaLabel="Filter by hospital region"
+                value={selectedRegion}
+                onChange={setSelectedRegion}
+                items={['all', 'North India', 'South India', 'NCR / North India'].map((reg) => ({
+                  value: reg,
+                  label: reg === 'all' ? 'All Regions' : reg,
+                }))}
+              />
             </div>
             <CardDescription>
               {showWhyMetrics

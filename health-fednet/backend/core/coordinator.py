@@ -30,6 +30,8 @@ class FederationCoordinator:
         self.config: Dict = dict(DEFAULT_FL_CONFIG)
         self.clients: Dict[str, HospitalEdgeClient] = {}
         self.reset()
+        for _ in range(5):
+            self.execute_round()
 
     def reset(self) -> Dict:
         self.round = 0

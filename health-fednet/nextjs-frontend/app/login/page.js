@@ -206,7 +206,7 @@ export default function LoginPage() {
                 <path d="M16 6v20M6 16h20" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
               </svg>
             </div>
-            <span className="text-sm font-bold tracking-tight">HealthFedNet</span>
+            <span className="text-sm font-bold tracking-tight">FedGuard</span>
           </Link>
 
           <div className="flex items-center gap-2.5">

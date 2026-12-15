@@ -22,5 +22,5 @@ export function proxy(request) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|hero-depth.jpg).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
 };

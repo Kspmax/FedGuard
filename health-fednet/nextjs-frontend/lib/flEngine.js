@@ -411,6 +411,10 @@ class NodeFederationCoordinator {
       byzantineFilterEnabled: true,
     };
     this.reset();
+    // Pre-warm consortium to Round 5 baseline so first-time visitors see a trained model immediately.
+    for (let r = 0; r < 5; r++) {
+      this.executeRound();
+    }
   }
 
   reset() {
@@ -785,15 +789,17 @@ class NodeFederationCoordinator {
     const totalTrain = this.cohorts.reduce((s, c) => s + c.XTrain.length, 0);
     const totalTest = this.cohorts.reduce((s, c) => s + c.XTest.length, 0);
     const nodeDicts = this.cohorts.map((c) => this.formatNode(c));
+    const latestMetrics = this.evaluateGlobal(0.5);
     return {
       engine: 'node-india-hfr-cardiac-fl',
-      consortium: 'HealthFedNet India · ICMR Cardiac Consortium',
+      consortium: 'FedGuard · Indian Cardiac Consortium',
       standards: ['ABDM HFR / HPR Verified', 'DPDP Act 2023 (Zero Patient PII)', 'HL7 FHIR R4 · SNOMED-CT'],
       dataset: 'Multi-Center Indian Cardiac Consortium (4 ABDM HFR Centers)',
       round: this.round,
       totalRounds: this.totalRounds,
       isPaused: this.isPaused,
       isStopped: this.isStopped,
+      auroc: latestMetrics.auroc,
       accuracyHistory: this.accuracyHistory,
       lossHistory: this.lossHistory,
       epsilon: this.epsilon,

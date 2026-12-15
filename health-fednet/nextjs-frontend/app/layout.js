@@ -2,9 +2,9 @@ import './globals.css';
 import CookieBanner from '../components/CookieBanner';
 
 export const metadata = {
-  title: 'HealthFedNet - Privacy-Preserving Federated Learning for Healthcare',
+  title: 'FedGuard — Privacy-Preserving Federated Cardiac AI',
   description:
-    'Distributed AI training across hospital networks with differential privacy and homomorphic encryption. Compliant with DPDP Act 2023.',
+    'Collaborative Coronary Artery Disease screening across Indian hospital networks with Differential Privacy, CKKS encryption, and DPDP Act 2023 compliance.',
   keywords:
     'federated learning, healthcare AI, differential privacy, homomorphic encryption, ICMR, hospital network',
 };

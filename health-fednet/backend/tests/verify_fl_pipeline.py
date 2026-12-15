@@ -5,7 +5,9 @@ from backend.core.coordinator import FederationCoordinator
 
 def run_verification():
     coord = FederationCoordinator()
-    assert coord.round == 0, "Expected clean Round 0 start"
+    assert coord.round == 5, f"Expected pre-warmed Round 5 start, got {coord.round}"
+    coord.reset()
+    assert coord.round == 0, "Expected clean Round 0 after reset"
     assert len(coord.clients) == 4, "Expected 4 ABDM HFR Indian cardiac hospital centers"
     assert "aiims-delhi" in coord.clients, "Expected AIIMS New Delhi node"
     total_records = sum(c.class_counts["total"] for c in coord.clients.values())

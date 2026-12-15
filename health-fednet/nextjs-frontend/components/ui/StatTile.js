@@ -33,7 +33,6 @@ export function StatTile({
 }) {
   return (
     <Card id={id} className={cn('relative overflow-hidden py-4', className)}>
-      <div className={cn('absolute top-0 left-0 h-full w-1', ACCENT_BARS[deltaTone] || ACCENT_BARS.flat)} />
       <CardContent className="px-5 py-0">
         <div className="flex items-center justify-between gap-2">
           <span className="text-muted-foreground text-xs font-medium uppercase tracking-wider">

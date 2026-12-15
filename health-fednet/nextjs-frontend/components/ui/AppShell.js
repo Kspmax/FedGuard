@@ -14,8 +14,8 @@ import ThemeToggle from '@/components/ThemeToggle';
  */
 export function AppShell({
   brandHref = '/',
-  brandTitle = 'HealthFedNet',
-  brandTag = 'IND',
+  brandTitle = 'FedGuard',
+  brandTag = 'ABDM',
   navSections = [],
   user,
   onLogout,

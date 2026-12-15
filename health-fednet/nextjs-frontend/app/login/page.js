@@ -3,39 +3,24 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Building2, Check, Eye, EyeOff, Stethoscope } from 'lucide-react';
-import { supabase, checkSupabaseHealth, SUPABASE_PROJECT_REF, signUpUser } from '../../lib/supabase';
+import { Eye, EyeOff } from 'lucide-react';
+import { supabase, signUpUser } from '../../lib/supabase';
 import { validateHprId } from '../../lib/fhir';
 import ThemeToggle from '@/components/ThemeToggle';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Input';
 
 const PRECONFIGURED_USERS = {
   doctor: {
     email: 'doctor@healthfednet.org',
     password: 'DoctorPassword2026!',
-    name: 'Dr. Aarav Patel, MD',
-    role: 'doctor',
-    roleTitle: 'Doctor / Physician',
-    badge: 'Clinical Diagnosis Access',
-    institution: 'Apollo Hospitals Clinical Cardiology',
-    redirect: '/dashboard',
-    canAccessParameters: false,
-    perms: 'Clinical validation, patient predictions, model inference evaluation',
+    label: 'Doctor',
   },
   organization: {
     email: 'org@healthfednet.org',
     password: 'OrgPassword2026!',
-    name: 'AIIMS & ICMR Consortium Governance',
-    role: 'organization',
-    roleTitle: 'Healthcare Organization',
-    badge: 'Full Parameter Master Access',
-    institution: 'All India Institute of Medical Sciences (AIIMS)',
-    redirect: '/admin',
-    canAccessParameters: true,
-    perms: 'Consortium tuning, DP noise budget calibration, raw weight tensor inspection, node admission',
+    label: 'Organization',
   },
 };
 
@@ -58,7 +43,6 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [authMsg, setAuthMsg] = useState(null);
-  const [supabaseStatus, setSupabaseStatus] = useState({ state: 'checking', tablesReady: false });
 
   const handleRoleSelect = useCallback((roleKey) => {
     setSelectedRole(roleKey);
@@ -95,10 +79,6 @@ export default function LoginPage() {
         setAuthMsg({ text: `Welcome back, ${name}. Redirecting…`, type: 'success' });
         setTimeout(() => router.push(redirect), 500);
       }
-    });
-
-    checkSupabaseHealth().then((res) => {
-      setSupabaseStatus({ state: res.ok ? 'ok' : 'error', tablesReady: res.tablesReady });
     });
   }, [router, handleRoleSelect]);
 
@@ -209,53 +189,25 @@ export default function LoginPage() {
             <span className="text-sm font-bold tracking-tight">FedGuard</span>
           </Link>
 
-          <div className="flex items-center gap-2.5">
-            <Badge
-              variant={
-                supabaseStatus.state === 'ok' && supabaseStatus.tablesReady
-                  ? 'success'
-                  : supabaseStatus.state === 'error'
-                  ? 'danger'
-                  : 'warning'
-              }
-              title={`Connected to Supabase: ${SUPABASE_PROJECT_REF}`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  supabaseStatus.state === 'ok' && supabaseStatus.tablesReady
-                    ? 'bg-emerald-500'
-                    : supabaseStatus.state === 'error'
-                    ? 'bg-red-500'
-                    : 'bg-amber-500'
-                }`}
-              />
-              {supabaseStatus.state === 'ok'
-                ? supabaseStatus.tablesReady
-                  ? 'Supabase Connected'
-                  : 'Auth OK · Tables Pending SQL'
-                : supabaseStatus.state === 'error'
-                ? 'Supabase Offline'
-                : 'Supabase Connecting…'}
-            </Badge>
+          <div className="flex items-center gap-2">
             <ThemeToggle />
           </div>
         </div>
       </header>
 
-      <main className="mx-auto flex max-w-md flex-col justify-center px-4 py-8 sm:px-6 sm:py-12">
-        {/* Auth Card */}
+      <main className="mx-auto flex max-w-sm flex-col justify-center px-4 py-10 sm:py-16">
         <Card className="w-full">
           <CardHeader className="border-b">
-            <CardTitle className="text-xl">{authMode === 'signin' ? 'Sign In' : 'Create Account'}</CardTitle>
-            <CardDescription>
+            <CardTitle className="text-lg">{authMode === 'signin' ? 'Sign In' : 'Create Account'}</CardTitle>
+            <CardDescription className="text-xs">
               {authMode === 'signin'
-                ? 'Access clinical diagnostics or consortium governance.'
+                ? 'Sign in to FedGuard.'
                 : 'Register a Doctor or Organization account.'}
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="space-y-5">
-            <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/40 p-1" role="tablist">
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-1.5 rounded-lg border bg-muted/40 p-1" role="tablist">
               <Button
                 variant={authMode === 'signin' ? 'default' : 'ghost'}
                 size="sm"
@@ -274,14 +226,14 @@ export default function LoginPage() {
                   setAuthMsg(null);
                 }}
               >
-                Sign Up (New User)
+                Sign Up
               </Button>
             </div>
 
             {authMsg && (
               <div
                 role="alert"
-                className={`rounded-lg border px-3.5 py-2.5 text-xs font-medium ${
+                className={`rounded-lg border px-3 py-2 text-xs font-medium ${
                   authMsg.type === 'success'
                     ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                     : 'border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300'
@@ -293,45 +245,16 @@ export default function LoginPage() {
 
             {authMode === 'signin' ? (
               <form onSubmit={handleSignIn} className="space-y-4" noValidate>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Select role">
-                  {Object.entries(PRECONFIGURED_USERS).map(([key, u]) => {
-                    const active = selectedRole === key;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        id={`role-${key}`}
-                        aria-pressed={active}
-                        onClick={() => handleRoleSelect(key)}
-                        className={`flex items-start justify-between rounded-lg border p-3 text-left transition-all cursor-pointer ${
-                          active
-                            ? 'bg-primary text-primary-foreground border-primary'
-                            : 'bg-muted/20 text-foreground hover:bg-muted/50'
-                        }`}
-                      >
-                        <div className="space-y-1">
-                          <div className="text-sm">
-                            {key === 'organization' ? <Building2 className="h-4 w-4" /> : <Stethoscope className="h-4 w-4" />}
-                          </div>
-                          <div className="text-xs font-semibold">{u.roleTitle}</div>
-                          <div className={`text-[11px] ${active ? 'opacity-80' : 'text-muted-foreground'}`}>{u.badge}</div>
-                        </div>
-                        {active && <Check className="h-4 w-4 shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
-
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium" htmlFor="login-email">
-                    Email Address
+                    Email
                   </label>
                   <Input
                     id="login-email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="user@healthfednet.org"
+                    placeholder="name@hospital.org"
                     required
                   />
                 </div>
@@ -362,93 +285,104 @@ export default function LoginPage() {
                   </div>
                 </div>
 
-                <Button type="submit" id="login-submit" variant="default" size="lg" className="w-full" disabled={isLoading}>
-                  {isLoading ? 'Authenticating…' : `Sign In as ${PRECONFIGURED_USERS[selectedRole]?.roleTitle}`}
+                <Button type="submit" id="login-submit" variant="default" size="md" className="w-full" disabled={isLoading}>
+                  {isLoading ? 'Signing in…' : 'Sign In'}
                 </Button>
+
+                <div className="flex items-center justify-center gap-2 pt-1 text-[11px] text-muted-foreground">
+                  <span>Quick fill:</span>
+                  {Object.entries(PRECONFIGURED_USERS).map(([key, u]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      id={`role-${key}`}
+                      onClick={() => handleRoleSelect(key)}
+                      className={`underline-offset-2 hover:text-foreground hover:underline cursor-pointer ${
+                        selectedRole === key ? 'font-semibold text-foreground underline' : ''
+                      }`}
+                    >
+                      {u.label}
+                    </button>
+                  ))}
+                </div>
               </form>
             ) : (
-              <form onSubmit={handleSignUp} className="space-y-4" noValidate>
-                <div className="grid grid-cols-2 gap-2.5">
+              <form onSubmit={handleSignUp} className="space-y-3.5" noValidate>
+                <div className="grid grid-cols-2 gap-2">
                   {[
-                    { key: 'doctor', title: 'Doctor', desc: 'Clinical analytics' },
-                    { key: 'organization', title: 'Organization', desc: 'Full parameters' },
+                    { key: 'doctor', title: 'Doctor' },
+                    { key: 'organization', title: 'Organization' },
                   ].map((r) => (
                     <button
                       key={r.key}
                       type="button"
                       onClick={() => setSignUpRole(r.key)}
-                      className={`rounded-lg border p-3 text-left transition-all cursor-pointer ${
+                      className={`rounded-lg border px-3 py-2 text-center text-xs font-medium transition-colors cursor-pointer ${
                         signUpRole === r.key
                           ? 'bg-primary text-primary-foreground border-primary'
                           : 'bg-muted/20 text-foreground hover:bg-muted/50'
                       }`}
                     >
-                      <div>
-                        {r.key === 'organization' ? <Building2 className="h-4 w-4" /> : <Stethoscope className="h-4 w-4" />}
-                      </div>
-                      <div className="mt-1.5 text-xs font-semibold">{r.title}</div>
-                      <div className={`text-[11px] ${signUpRole === r.key ? 'opacity-80' : 'text-muted-foreground'}`}>
-                        {r.desc}
-                      </div>
+                      {r.title}
                     </button>
                   ))}
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium" htmlFor="signup-name">
-                    Full Name / Representative Name
+                    Full Name
                   </label>
                   <Input
                     id="signup-name"
                     value={signUpName}
                     onChange={(e) => setSignUpName(e.target.value)}
-                    placeholder={signUpRole === 'doctor' ? 'Dr. John Doe, MD' : 'Apollo Healthcare Network Lead'}
+                    placeholder="Dr. Aarav Patel"
                     required
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium" htmlFor="signup-institution">
-                    Hospital / Organization Name
+                    Hospital / Organization
                   </label>
                   <Input
                     id="signup-institution"
                     value={signUpInstitution}
                     onChange={(e) => setSignUpInstitution(e.target.value)}
-                    placeholder="e.g. AIIMS New Delhi / Max Healthcare"
+                    placeholder="AIIMS New Delhi"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium" htmlFor="signup-hpr">
-                    HPR Registration ID <span className="text-muted-foreground">(Optional · Professional ID only)</span>
+                    HPR ID <span className="text-muted-foreground">(Optional)</span>
                   </label>
                   <Input
                     id="signup-hpr"
                     value={signUpHprId}
                     onChange={(e) => setSignUpHprId(e.target.value)}
-                    placeholder="e.g. IN-HPR-DL-8821"
+                    placeholder="IN-HPR-DL-8821"
                     className="font-mono text-xs"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium" htmlFor="signup-email">
-                    Email Address
+                    Email
                   </label>
                   <Input
                     id="signup-email"
                     type="email"
                     value={signUpEmail}
                     onChange={(e) => setSignUpEmail(e.target.value)}
-                    placeholder="name@example.com"
+                    placeholder="name@hospital.org"
                     required
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium" htmlFor="signup-password">
-                    Create Password
+                    Password
                   </label>
                   <Input
                     id="signup-password"
@@ -460,20 +394,18 @@ export default function LoginPage() {
                   />
                 </div>
 
-                <Button type="submit" variant="default" size="lg" className="w-full" disabled={isLoading}>
-                  {isLoading
-                    ? 'Registering in Database…'
-                    : `Register New ${signUpRole === 'organization' ? 'Organization' : 'Doctor'}`}
+                <Button type="submit" variant="default" size="md" className="w-full" disabled={isLoading}>
+                  {isLoading ? 'Creating account…' : 'Create Account'}
                 </Button>
               </form>
             )}
 
-            <p className="text-center text-xs text-muted-foreground">
-              <Link href="/cookies" className="underline hover:text-foreground">
-                Privacy Policy
+            <p className="pt-1 text-center text-xs text-muted-foreground">
+              <Link href="/cookies" className="hover:text-foreground">
+                Privacy
               </Link>
               {' · '}
-              <Link href="/" className="underline hover:text-foreground">
+              <Link href="/" className="hover:text-foreground">
                 Home
               </Link>
             </p>

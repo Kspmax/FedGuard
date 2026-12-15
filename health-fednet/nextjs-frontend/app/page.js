@@ -17,17 +17,7 @@ import { useLiveSync } from '@/lib/useLiveSync';
 import { buttonVariants } from '@/components/ui/Button';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { StatTile } from '@/components/ui/StatTile';
-
-function LogoMark() {
-  return (
-    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-      <svg className="h-4 w-4" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-        <path d="M16 6v20M6 16h20" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
-        <circle cx="16" cy="16" r="4" fill="currentColor" fillOpacity=".25" />
-      </svg>
-    </div>
-  );
-}
+import { FedGuardLogo } from '@/components/ui/FedGuardLogo';
 
 const PROTOCOL_STEPS = [
   {
@@ -144,7 +134,7 @@ export default function FedGuardHomePage() {
       <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-md" role="banner">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5 text-foreground no-underline">
-            <LogoMark />
+            <FedGuardLogo />
             <span className="text-sm font-bold tracking-tight">FedGuard</span>
             <span className="hidden text-xs text-muted-foreground sm:inline">· Indian Cardiac FL</span>
           </Link>

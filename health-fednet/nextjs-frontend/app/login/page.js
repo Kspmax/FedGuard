@@ -11,6 +11,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
+import { FedGuardLogo } from '@/components/ui/FedGuardLogo';
 
 const PRECONFIGURED_USERS = {
   doctor: {
@@ -182,11 +183,7 @@ export default function LoginPage() {
       <header className="border-b bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5 text-foreground no-underline">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <svg className="h-4 w-4" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                <path d="M16 6v20M6 16h20" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
-              </svg>
-            </div>
+            <FedGuardLogo />
             <span className="text-sm font-bold tracking-tight">FedGuard</span>
           </Link>
 

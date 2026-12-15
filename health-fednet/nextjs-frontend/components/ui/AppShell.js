@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import { Button } from '@/components/ui/Button';
 import ThemeToggle from '@/components/ThemeToggle';
+import { FedGuardLogo } from '@/components/ui/FedGuardLogo';
 
 /**
  * Creative Tim UI AppShell: w-64 bg-muted/30 border-r sidebar + ScrollArea nav + sticky header.
@@ -29,12 +30,7 @@ export function AppShell({
     <div className="flex h-full flex-col bg-muted/30">
       <div className="flex h-16 shrink-0 items-center justify-between border-b px-5">
         <Link href={brandHref} className="flex items-center gap-2.5 text-foreground no-underline">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <svg className="h-4 w-4" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <path d="M16 6v20M6 16h20" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
-              <circle cx="16" cy="16" r="4" fill="currentColor" fillOpacity=".25" />
-            </svg>
-          </div>
+          <FedGuardLogo />
           <span className="text-sm font-semibold tracking-tight">
             {brandTitle}
             {brandTag && (

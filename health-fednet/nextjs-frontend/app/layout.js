@@ -1,5 +1,6 @@
 import './globals.css';
 import CookieBanner from '../components/CookieBanner';
+import EntryLoader from '../components/EntryLoader';
 
 export const metadata = {
   title: 'FedGuard — Real-Time Federated Cardiac AI',
@@ -40,6 +41,7 @@ export default function RootLayout({ children }) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-screen bg-background text-foreground antialiased" suppressHydrationWarning>
+        <EntryLoader />
         {children}
         <CookieBanner />
       </body>

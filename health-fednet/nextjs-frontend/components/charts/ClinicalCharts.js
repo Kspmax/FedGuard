@@ -17,7 +17,7 @@ import {
 function ClinicalTooltip({ active, payload, label, unit = '', prefix = '' }) {
   if (!active || !payload || !payload.length) return null;
   return (
-    <div className="rounded-lg border border-[#0c356a]/30 dark:border-amber-400/35 bg-card/95 px-3 py-2 text-xs shadow-xl backdrop-blur-md tabular-nums">
+    <div className="rounded-lg border border-border bg-card/95 px-3 py-2 text-xs shadow-xl backdrop-blur-md tabular-nums">
       <div className="mb-1 font-mono text-[11px] font-semibold text-foreground">
         {prefix}
         {label}

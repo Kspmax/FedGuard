@@ -359,12 +359,12 @@ export function GuidedTour({ open, onClose, steps = DEFAULT_STEPS, initialStep =
             />
           </svg>
 
-          {/* GPU-animated illuminated focus frame (Dark-Blue in Light / High-Contrast Gold in Dark) */}
+          {/* GPU-animated illuminated focus frame */}
           <motion.div
             initial={false}
             animate={{ x: spot.left, y: spot.top, width: spotW, height: spotH }}
             transition={glideTransition}
-            className="pointer-events-none fixed top-0 left-0 rounded-xl border-2 border-[#0c356a] shadow-[0_0_0_4px_rgba(12,53,106,0.22)] dark:border-amber-400 dark:shadow-[0_0_0_4px_rgba(251,191,36,0.25)]"
+            className="pointer-events-none fixed top-0 left-0 rounded-xl border-2 border-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.20)]"
           />
         </>
       ) : (
@@ -377,7 +377,7 @@ export function GuidedTour({ open, onClose, steps = DEFAULT_STEPS, initialStep =
         initial={false}
         animate={{ x: cardLeft, y: cardTop }}
         transition={glideTransition}
-        className="fixed top-0 left-0 z-[95] rounded-xl clinical-edge bg-card text-card-foreground shadow-2xl"
+        className="fixed top-0 left-0 z-[95] rounded-xl border border-border bg-card text-card-foreground shadow-2xl"
         style={{ width: cardW }}
       >
         {/* Directional Pointer Arrow */}
@@ -504,7 +504,7 @@ export function GuidedTour({ open, onClose, steps = DEFAULT_STEPS, initialStep =
                   aria-label={`Go to step ${idx + 1}`}
                   className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer ${
                     idx === stepIndex
-                      ? 'w-4 bg-[#0c356a] dark:bg-amber-400'
+                      ? 'w-4 bg-emerald-500'
                       : 'w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/60'
                   }`}
                 />

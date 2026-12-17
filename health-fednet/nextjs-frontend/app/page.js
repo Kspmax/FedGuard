@@ -166,7 +166,7 @@ export default function FedGuardHomePage() {
         <section
           id="hero-section"
           aria-labelledby="hero-heading"
-          className="relative overflow-hidden rounded-2xl clinical-edge bg-card p-6 sm:p-10 shadow-sm"
+          className="relative overflow-hidden rounded-2xl border bg-card p-6 sm:p-10 shadow-sm"
         >
           <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-sky-500/12 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-emerald-500/8 blur-3xl" />
@@ -198,7 +198,7 @@ export default function FedGuardHomePage() {
             </div>
 
             {/* Right: Live Model Snapshot + Plain-English Protocol */}
-            <div className="space-y-4 rounded-xl clinical-edge bg-card p-5 shadow-xs lg:col-span-5">
+            <div className="space-y-4 rounded-xl border bg-card p-5 shadow-xs lg:col-span-5">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-foreground">Live Consortium Model</span>
                 <span className="font-mono text-emerald-600 dark:text-emerald-400">
@@ -227,7 +227,7 @@ export default function FedGuardHomePage() {
                   <span>Accuracy progression</span>
                   <span className="font-mono">R0 → R{flState.round}</span>
                 </div>
-                <div className="h-24 w-full rounded-lg clinical-edge px-1 py-1">
+                <div className="h-24 w-full rounded-lg border bg-muted/30 px-1 py-1">
                   <MetricAreaChart
                     data={sparkData}
                     dataKey="value"
@@ -269,7 +269,7 @@ export default function FedGuardHomePage() {
 
         {/* 3 Clean Privacy Pillars (No Badge Clutter) */}
         <section className="grid grid-cols-1 gap-6 md:grid-cols-3" aria-label="Privacy architecture">
-          <div className="space-y-2 rounded-xl clinical-edge bg-card p-5">
+          <div className="space-y-2 rounded-xl border bg-card p-5">
             <Shield className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
             <h2 className="text-sm font-semibold">Mathematical Patient Privacy</h2>
             <p className="text-xs leading-relaxed text-muted-foreground">
@@ -277,7 +277,7 @@ export default function FedGuardHomePage() {
             </p>
           </div>
 
-          <div className="space-y-2 rounded-xl clinical-edge bg-card p-5">
+          <div className="space-y-2 rounded-xl border bg-card p-5">
             <Lock className="h-5 w-5 text-sky-600 dark:text-sky-400" />
             <h2 className="text-sm font-semibold">Tamper &amp; Poison Defense</h2>
             <p className="text-xs leading-relaxed text-muted-foreground">
@@ -285,7 +285,7 @@ export default function FedGuardHomePage() {
             </p>
           </div>
 
-          <div className="space-y-2 rounded-xl clinical-edge bg-card p-5">
+          <div className="space-y-2 rounded-xl border bg-card p-5">
             <Database className="h-5 w-5 text-foreground" />
             <h2 className="text-sm font-semibold">On-Premise Data Sovereignty</h2>
             <p className="text-xs leading-relaxed text-muted-foreground">
@@ -353,7 +353,7 @@ export default function FedGuardHomePage() {
           </div>
 
           {/* Single Clean Hospital Table instead of 4 redundant boxes */}
-          <div className="overflow-x-auto rounded-xl clinical-edge bg-card">
+          <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="w-full text-left text-xs">
               <thead className="border-b bg-muted/30 text-[11px] uppercase tracking-wider text-muted-foreground">
                 <tr>

@@ -596,7 +596,7 @@ CREATE POLICY "Public write hospital_nodes" ON public.hospital_nodes FOR ALL USI
       topbarActions={topbarActions}
     >
       {/* Real-Time Status & Sync Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl clinical-edge bg-card px-3.5 py-2.5 text-xs shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3.5 py-2.5 text-xs shadow-xs">
         <div className="flex flex-wrap items-center gap-2">
           <LiveSyncBadge
             isSyncing={liveSync.isSyncing}

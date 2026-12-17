@@ -29,7 +29,7 @@ export function SegmentedTabs({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        'relative inline-flex flex-wrap items-center gap-1 rounded-lg clinical-edge p-1',
+        'relative inline-flex flex-wrap items-center gap-1 rounded-lg border bg-muted/60 p-1',
         fullWidth && 'grid w-full',
         className
       )}
@@ -50,7 +50,7 @@ export function SegmentedTabs({
               'relative inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-colors duration-200 cursor-pointer select-none',
               sizeClasses,
               active
-                ? 'text-white dark:text-[#080603] font-semibold'
+                ? 'text-primary-foreground font-semibold'
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
@@ -62,7 +62,7 @@ export function SegmentedTabs({
                     ? { duration: 0.01 }
                     : { type: 'spring', stiffness: 460, damping: 34, mass: 0.78 }
                 }
-                className="clinical-btn-gradient absolute inset-0 rounded-md ring-1 ring-[#0c356a]/45 dark:ring-amber-300/60"
+                className="absolute inset-0 rounded-md bg-primary shadow-xs"
                 aria-hidden="true"
               />
             )}
